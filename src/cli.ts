@@ -130,7 +130,7 @@ import { capabilitiesCommand } from './commands/capabilities.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
 
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 
 const EXCHANGE_DESC =
   'Exchange: hyperliquid, hip3, hip4, lighter, or rh-lighter. ' +
