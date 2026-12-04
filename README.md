@@ -529,17 +529,18 @@ oxa instruments list --exchange <exchange> [--format <format>]
 
 ### `oxa symbols list` (also `oxa symbols`)
 
-List the public symbol universe across every venue: each entry's venue family (`exchange`: `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter`, or `rh-lighter`), coverage start and end, data types, the earliest coverage per data type (`coverageByType`), and the estimated size per day per data type (`sizePerDay`). HIP-4 entries also carry the slug, outcome pair, display title, and settlement state. The API returns the whole list in one response (every HIP-4 outcome side is an entry, so the full list runs to several megabytes); `--exchange` and `--symbol` filter it locally.
+List the public symbol universe across every venue: each entry's venue family (`exchange`: `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter`, or `rh-lighter`), coverage start and end, data types, the earliest coverage per data type (`coverageByType`), and the estimated size per day per data type (`sizePerDay`). HIP-4 entries also carry the slug, outcome pair, display title, and settlement state. Without `--exchange` the API returns the whole list in one response, which is large because every HIP-4 outcome side is an entry. `--exchange` takes one venue family or several, comma-separated, and the API then returns only those venues; the CLI applies the same filter to the response. `--symbol` filters locally.
 
 ```bash
 oxa symbols list --exchange hyperliquid --symbol BTC
+oxa symbols list --exchange lighter,rh-lighter --format pretty
 oxa symbols list --exchange hip4 --out hip4-symbols.json
 oxa symbols list | jq '[.[] | select(.exchange == "spot")] | length'
 ```
 
 | Option | Required | Description |
 |--------|----------|-------------|
-| `--exchange` | No | Keep one venue family: `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter`, or `rh-lighter` |
+| `--exchange` | No | Only these venue families: `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter`, or `rh-lighter`. One, or several comma-separated (`hip3,spot`) |
 | `--symbol` | No | Keep one symbol, matched exactly (`xyz:SP500`, `HYPE-USDC`); a bare HIP-4 number such as `82260` also matches `#82260` |
 | `--out` | No | Write JSON output to file |
 | `--format` | No | `json` (default) or `pretty` |

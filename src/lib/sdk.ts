@@ -77,7 +77,8 @@ export interface WalletsResource {
 }
 
 export interface SymbolsResource {
-  list(): Promise<unknown[]>;
+  /** `exchange` needs @0xarchive/sdk 1.17.0; earlier releases ignore it and list every venue. */
+  list(params?: { exchange?: string | readonly string[] }): Promise<unknown[]>;
 }
 
 /**

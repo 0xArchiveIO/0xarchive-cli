@@ -597,7 +597,10 @@ program
   .description('The public symbol universe across every venue')
   .command('list', { isDefault: true })
   .description('List the public symbol universe with coverage dates and data types, across every venue ("oxa symbols" runs this command)')
-  .option('--exchange <exchange>', 'Keep one venue family: hyperliquid, hip3, hip4, spot, lighter, or rh-lighter')
+  .option(
+    '--exchange <exchange>',
+    'Only these venue families: hyperliquid, hip3, hip4, spot, lighter, or rh-lighter; several comma-separated (e.g. hip3,spot)',
+  )
   .option('--symbol <symbol>', 'Keep one symbol (exact match; a bare HIP-4 number also matches #<n>)')
   .option('--out <path>', 'Write JSON output to file')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
