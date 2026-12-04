@@ -432,6 +432,9 @@ describe('new analytics commands', () => {
       expect(stdoutJson()).toEqual(ENTRIES);
     });
 
+    // The mock returns every entry whatever is asked, as an API or SDK
+    // release without the exchange filter does, so these also cover the
+    // local filter that keeps the output right in that case.
     it.each([
       [['--exchange', 'hyperliquid'], [ENTRIES[0]]],
       [['--symbol', 'BTC'], [ENTRIES[0], ENTRIES[1]]],
@@ -439,10 +442,37 @@ describe('new analytics commands', () => {
       [['--symbol', 'km:US500'], [ENTRIES[2]]],
       [['--exchange', 'hip4', '--symbol', '0'], [ENTRIES[3]]],
       [['--symbol', 'ETH'], []],
+      [['--exchange', 'hip3,hip4'], [ENTRIES[2], ENTRIES[3]]],
+      [['--exchange', 'hyperliquid,lighter', '--symbol', 'BTC'], [ENTRIES[0], ENTRIES[1]]],
+      [['--exchange', 'spot,rh-lighter'], []],
     ])('filters locally with %j', async (flags, expected) => {
       sdk.state.clients.symbols!.list.mockResolvedValue(ENTRIES);
       expect(await runCli('symbols', ...flags)).toBe(0);
       expect(stdoutJson()).toEqual(expected);
+    });
+
+    it.each([
+      [['--exchange', 'hip3'], ['hip3']],
+      [['--exchange', 'hip3,spot'], ['hip3', 'spot']],
+      [['--exchange', 'hip3, spot ,hip3'], ['hip3', 'spot']],
+      [['--exchange', 'lighter,rh-lighter', '--symbol', 'BTC'], ['lighter', 'rh-lighter']],
+    ])('sends %j to the API as exchange %j', async (flags, exchange) => {
+      sdk.state.clients.symbols!.list.mockResolvedValue([]);
+      expect(await runCli('symbols', ...flags)).toBe(0);
+      expect(sdk.state.clients.symbols!.list).toHaveBeenCalledTimes(1);
+      expect(sdk.state.clients.symbols!.list).toHaveBeenCalledWith({ exchange });
+    });
+
+    it('sends no exchange without --exchange, even with --symbol', async () => {
+      sdk.state.clients.symbols!.list.mockResolvedValue(ENTRIES);
+      expect(await runCli('symbols', '--symbol', 'BTC')).toBe(0);
+      expect(sdk.state.clients.symbols!.list).toHaveBeenCalledWith();
+    });
+
+    it('names every venue in the pretty header', async () => {
+      sdk.state.clients.symbols!.list.mockResolvedValue([ENTRIES[2], ENTRIES[3]]);
+      expect(await runCli('symbols', '--exchange', 'hip3,hip4', '--format', 'pretty')).toBe(0);
+      expect(stdoutText()).toContain('Symbols (hip3, hip4), 2 entries');
     });
 
     it('writes the filtered list to --out', async () => {
@@ -453,12 +483,28 @@ describe('new analytics commands', () => {
       expect(stdoutJson()).toEqual({ written_to: out, records: 1, exchange: 'hip3' });
     });
 
-    it('refuses an unknown venue family', async () => {
-      expect(await runCli('symbols', '--exchange', 'binance')).toBe(2);
+    it.each([['binance'], ['hip3,binance'], ['binance,hip3']])('refuses an unknown venue family in %j', async (raw) => {
+      expect(await runCli('symbols', '--exchange', raw)).toBe(2);
       expect(lastError().error).toBe(
         'Invalid --exchange "binance". Must be hyperliquid, hip3, hip4, spot, lighter, or rh-lighter.',
       );
       expect(sdk.state.clients.symbols!.list).not.toHaveBeenCalled();
+    });
+
+    it.each([[''], [','], [' , ']])('refuses an --exchange of %j that names no venue', async (raw) => {
+      expect(await runCli('symbols', '--exchange', raw)).toBe(2);
+      expect(lastError().error).toBe(
+        `Invalid --exchange "${raw}". Must be hyperliquid, hip3, hip4, spot, lighter, or rh-lighter.`,
+      );
+      expect(sdk.state.clients.symbols!.list).not.toHaveBeenCalled();
+    });
+
+    it('writes several venues to --out and names them in the summary', async () => {
+      const out = join(dir, 'symbols-multi.json');
+      sdk.state.clients.symbols!.list.mockResolvedValue(ENTRIES);
+      expect(await runCli('symbols', '--exchange', 'hip3,hip4', '--out', out)).toBe(0);
+      expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual([ENTRIES[2], ENTRIES[3]]);
+      expect(stdoutJson()).toEqual({ written_to: out, records: 2, exchange: 'hip3,hip4' });
     });
 
     it('names the SDK floor when the installed SDK has no symbol list', async () => {
