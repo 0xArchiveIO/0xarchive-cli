@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.14.0 - 2026-12-04
 
 ### Changed
 
-- `oxa symbols list --exchange` asks the API for the requested venue families only, instead of downloading the whole symbol list and filtering it locally. The CLI still applies the same filter to the response, so the output is unchanged. With `@0xarchive/sdk` older than 1.17.0, or an API that does not filter yet, the whole list is downloaded as before.
+- `oxa symbols list --exchange` asks the API for the requested venue families only, instead of downloading the whole symbol list and filtering it locally. The CLI still applies the same filter to the response, so the output is unchanged. With `@0xarchive/sdk` older than 1.18.0, or an API that does not filter yet, the whole list is downloaded as before.
 - `--exchange` on `oxa symbols list` accepts several venue families, comma-separated (`--exchange hip3,spot`). Each value must be `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter`, or `rh-lighter`; any other value exits with code 2 before any request. Repeated values count once. With several venues, the `--out` summary's `exchange` lists them comma-separated.
 
 ## 1.13.0 - 2026-11-30
