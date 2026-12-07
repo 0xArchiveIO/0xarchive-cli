@@ -265,11 +265,8 @@ export async function sportsEventsCommand(options: EventsOptions): Promise<void>
   const format = validateFormat(options.format);
   const status = parseChoice(options.status, 'status', SPORTS_EVENT_STATUSES);
   const limit = parseIntInRange(options.limit, 'limit', 1, SPORTS_EVENTS_MAX_LIMIT);
+  // A cursor carries its window, so a continuation can leave out --start and --end.
   const { start, end } = timeWindow(options);
-  if (options.cursor !== undefined && start === undefined) {
-    // The default start moves with the clock, and the API binds a cursor to its window.
-    exitError('--cursor pages a window: pass the same --start (and --end) as the first page.', EXIT.VALIDATION);
-  }
   const league = options.league?.trim() || undefined;
   const venue = options.venue?.trim() || undefined;
   await withSports(options, async (sports) => {
@@ -394,11 +391,8 @@ export async function sportsHistoryCommand(eventIdRaw: string, options: HistoryO
   const outcomes = parseChoice(options.outcomes, 'outcomes', OUTCOMES);
   const venues = parseVenues(options.venues);
   const limit = parseIntInRange(options.limit, 'limit', 1, SPORTS_HISTORY_MAX_LIMIT);
+  // A cursor carries its window, so a continuation can leave out --start and --end.
   const { start, end } = timeWindow(options);
-  if (options.cursor !== undefined && end === undefined) {
-    // The default end is now, and the API binds a cursor to its window.
-    exitError('--cursor pages a window: pass the same --start and --end as the first page.', EXIT.VALIDATION);
-  }
   await withSports(options, async (sports) => {
     const result = await sports.odds.history(
       eventId,

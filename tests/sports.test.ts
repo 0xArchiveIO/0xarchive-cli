@@ -238,11 +238,17 @@ describe('oxa sports', () => {
       expect(out.meta).toBeUndefined();
     });
 
-    it('passes a cursor back with the same start', async () => {
+    it('sends a cursor alone unchanged, with no window added', async () => {
       sdk.state.client.sports!.events.list.mockResolvedValue(sdkPage([], { has_more: false }));
-      expect(await runCli('sports', 'events', '--start', START, '--cursor', 'se1.next')).toBe(0);
-      expect(sdk.state.client.sports!.events.list).toHaveBeenCalledWith({ start: START_MS, cursor: 'se1.next' });
+      expect(await runCli('sports', 'events', '--cursor', 'se1.next')).toBe(0);
+      expect(sdk.state.client.sports!.events.list).toHaveBeenCalledWith({ cursor: 'se1.next' });
       expect(stdoutJson()).toMatchObject({ data: [], nextCursor: null, has_more: false });
+    });
+
+    it('sends a cursor with the filters and window as given', async () => {
+      sdk.state.client.sports!.events.list.mockResolvedValue(sdkPage([], { has_more: false }));
+      expect(await runCli('sports', 'events', '--league', 'nfl', '--start', START, '--cursor', 'se1.next')).toBe(0);
+      expect(sdk.state.client.sports!.events.list).toHaveBeenCalledWith({ league: 'nfl', start: START_MS, cursor: 'se1.next' });
     });
 
     it('prints the games and the next-page hint in pretty output', async () => {
@@ -265,7 +271,6 @@ describe('oxa sports', () => {
     });
 
     it.each([
-      [['--cursor', 'se1.x'], '--cursor pages a window: pass the same --start (and --end) as the first page.'],
       [['--status', 'over'], 'Invalid --status "over". Must be scheduled, live, final, postponed, or cancelled.'],
       [['--limit', '1001'], '--limit must be a whole number from 1 to 1000 (got 1001)'],
       [['--start', END, '--end', START], '--start must not be after --end'],
@@ -447,8 +452,6 @@ describe('oxa sports', () => {
     });
 
     it.each([
-      [['--cursor', 'sh1.x'], '--cursor pages a window: pass the same --start and --end as the first page.'],
-      [['--start', START, '--cursor', 'sh1.x'], '--cursor pages a window: pass the same --start and --end as the first page.'],
       [['--limit', '5001'], '--limit must be a whole number from 1 to 5000 (got 5001)'],
       [['--market', 'winner'], 'Invalid --market "winner". Must be moneyline, spread, or total.'],
     ])('refuses %j before any request', async (args, message) => {
@@ -457,10 +460,18 @@ describe('oxa sports', () => {
       expect(sdk.state.client.sports!.odds.history).not.toHaveBeenCalled();
     });
 
-    it('passes a cursor back with the same end', async () => {
+    it('sends a cursor alone unchanged, with no window added', async () => {
       sdk.state.client.sports!.odds.history.mockResolvedValue(sdkPage([], { has_more: false }));
-      expect(await runCli('sports', 'history', EVENT_ID, '--end', END, '--cursor', 'sh1.next')).toBe(0);
-      expect(sdk.state.client.sports!.odds.history).toHaveBeenCalledWith(EVENT_ID, { end: END_MS, cursor: 'sh1.next' });
+      expect(await runCli('sports', 'history', EVENT_ID, '--cursor', 'sh1.next')).toBe(0);
+      expect(sdk.state.client.sports!.odds.history).toHaveBeenCalledWith(EVENT_ID, { cursor: 'sh1.next' });
+    });
+
+    it('sends a cursor with the filters and window as given', async () => {
+      sdk.state.client.sports!.odds.history.mockResolvedValue(sdkPage([], { has_more: false }));
+      expect(await runCli('sports', 'history', EVENT_ID, '--venues', 'kalshi', '--end', END, '--cursor', 'sh1.next')).toBe(0);
+      expect(sdk.state.client.sports!.odds.history).toHaveBeenCalledWith(EVENT_ID, {
+        venues: ['kalshi'], end: END_MS, cursor: 'sh1.next',
+      });
     });
   });
 
