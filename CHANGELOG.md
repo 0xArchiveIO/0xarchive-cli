@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.15.0 - Unreleased
+
+### Added
+
+- `oxa sports`: sports odds, main game lines (moneyline, spread and total) matched across venues, one canonical event per game. Every plan, Free included, within Free's monthly credits and 30 days of history.
+  - `oxa sports leagues` and `oxa sports venues`: the leagues and venues served, each venue with its kind, price format, clock, fee schedule and first served instant (`availableFrom`).
+  - `oxa sports coverage --venues <slugs> --start <time> --end <time>`: each venue's coverage gaps in a window (`not_collected` or `incomplete`).
+  - `oxa sports events --league <league> --status <status> --venue <venue>`: canonical events by scheduled start with the venue listings matched to each, paged with `--cursor` (which needs `--start`), `--limit` up to 1,000.
+  - `oxa sports event <event_id>`: one event with each venue's listing and the current main line of every market on every venue.
+  - `oxa sports odds <event_id>`: each venue's prices now, or at `--timestamp`, with the implied probability, decimal and American odds, the best bid and the fee-inclusive price. Filters: `--market`, `--venues`, `--lines main|all`, `--outcomes canonical|all`.
+  - `oxa sports history <event_id>`: every price change over a window, paged with `--cursor` (which needs `--end`), `--limit` up to 5,000.
+  - `leagues`, `venues`, `coverage`, `events`, `event` and `odds` use 1 credit per call; `history` uses 1 credit per 1,000 rows, with a minimum of 1 per call.
+  - JSON output keeps `meta.eventId`, `meta.asOf`, `meta.notice` and `meta.coverageFrom` when the API sets them. Values the routes enumerate, page sizes, and a `--cursor` without its window exit with code 2 before any request.
+
+### Changed
+
+- Requires `@0xarchive/sdk` 1.19.0 or newer, the release with `client.sports`.
+
 ## 1.14.0 - 2026-12-04
 
 ### Changed

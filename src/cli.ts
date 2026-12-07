@@ -60,6 +60,15 @@ import { momentumGetCommand, momentumCurrentCommand, momentumReturnsCommand } fr
 import { walletsClassifyCommand, WALLET_SORTS } from './commands/wallets.js';
 import { symbolsCommand } from './commands/symbols.js';
 import {
+  sportsLeaguesCommand,
+  sportsVenuesCommand,
+  sportsCoverageCommand,
+  sportsEventsCommand,
+  sportsEventCommand,
+  sportsOddsCommand,
+  sportsHistoryCommand,
+} from './commands/sports.js';
+import {
   dataQualityStatusCommand,
   dataQualityCoverageCommand,
   dataQualityIncidentsCommand,
@@ -130,7 +139,7 @@ import { capabilitiesCommand } from './commands/capabilities.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
 
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 
 const EXCHANGE_DESC =
   'Exchange: hyperliquid, hip3, hip4, lighter, or rh-lighter. ' +
@@ -606,6 +615,98 @@ program
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(symbolsCommand);
+
+// ── oxa sports leagues / venues / coverage / events / event / odds / history ──
+
+const sports = program
+  .command('sports')
+  .description(
+    'Sports odds: main game lines (moneyline, spread and total) matched across venues, one canonical event per game. Every plan, Free included (Free: 30 days of history)',
+  );
+
+const SPORTS_VENUES_DESC = 'Venue slugs from "oxa sports venues", comma-separated (e.g. kalshi,polymarket); default every venue';
+const SPORTS_MARKET_DESC = 'Only this market: moneyline (the 2-way or 3-way game winner), spread, or total';
+const SPORTS_OUTCOMES_DESC =
+  'canonical (default) or all: all adds the outcomes off the canonical lines (the NO side of a moneyline, of a 3-way market, or at a line that can push)';
+
+sports
+  .command('leagues')
+  .description('List the leagues at least one venue lists, with those venues. 1 credit')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsLeaguesCommand);
+
+sports
+  .command('venues')
+  .description('List the venues served: kind, price format, clock, fee schedule, and first served instant (availableFrom). 1 credit')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsVenuesCommand);
+
+sports
+  .command('coverage')
+  .description('Get each venue\'s first served instant and its coverage gaps in a window: not_collected or incomplete. 1 credit')
+  .option('--venues <slugs>', SPORTS_VENUES_DESC)
+  .option('--start <time>', 'Window start (ISO 8601 or Unix ms); defaults to 30 days before --end')
+  .option('--end <time>', 'Window end (ISO 8601 or Unix ms); defaults to now')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsCoverageCommand);
+
+sports
+  .command('events')
+  .description('List canonical events (games) by scheduled start, each with the venue listings matched to it. 1 credit per page')
+  .option('--league <league>', 'League id from "oxa sports leagues" (e.g. nfl)')
+  .option('--status <status>', 'Keep one status: scheduled, live, final, postponed, or cancelled')
+  .option('--venue <venue>', 'Only events this venue lists (a slug from "oxa sports venues")')
+  .option('--start <time>', 'Earliest scheduled start (ISO 8601 or Unix ms); defaults to 24 hours ago')
+  .option('--end <time>', 'Latest scheduled start (ISO 8601 or Unix ms); defaults to 8 days after --start')
+  .option('--limit <n>', 'Events per page, 1 to 1000 (default 100)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same --start, --end and filters; needs --start)')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsEventsCommand);
+
+sports
+  .command('event <event_id>')
+  .description('Get one event: its teams, start and status, each venue listing, and the current main line of every market on every venue. 1 credit')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsEventCommand);
+
+sports
+  .command('odds <event_id>')
+  .description(
+    'Get each venue\'s prices for an event now, or at --timestamp: implied probability, decimal and American odds, the best bid, and the fee-inclusive price. 1 credit, every venue included',
+  )
+  .option('--market <market>', SPORTS_MARKET_DESC)
+  .option('--venues <slugs>', SPORTS_VENUES_DESC)
+  .option('--lines <lines>', 'main (default): each market\'s main line; all: every line, each marked main or not')
+  .option('--outcomes <outcomes>', SPORTS_OUTCOMES_DESC)
+  .option('--timestamp <time>', 'The instant (ISO 8601 or Unix ms); defaults to now')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsOddsCommand);
+
+sports
+  .command('history <event_id>')
+  .description(
+    'Get every price change of an event over a window, across venues, in time order: each row is the outcome\'s full state after the change. 1 credit per 1,000 rows, at least 1',
+  )
+  .option('--market <market>', SPORTS_MARKET_DESC)
+  .option('--venues <slugs>', SPORTS_VENUES_DESC)
+  .option('--outcomes <outcomes>', SPORTS_OUTCOMES_DESC)
+  .option('--start <time>', 'Window start (ISO 8601 or Unix ms); defaults to 24 hours before --end')
+  .option('--end <time>', 'Window end (ISO 8601 or Unix ms); defaults to now')
+  .option('--limit <n>', 'Rows per page, 1 to 5000 (default 1000)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same --start, --end and filters; needs --end)')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(sportsHistoryCommand);
 
 // ── oxa liquidations history / volume / user ────────────────────────────
 

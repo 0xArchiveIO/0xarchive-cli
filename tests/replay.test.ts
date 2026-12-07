@@ -53,7 +53,9 @@ const END_MS = Date.parse(END);
 /** Start a replay, open the socket, and wait for the replay request. */
 async function startReplay(...args: string[]): Promise<FakeSdkSocket> {
   const parsed = parseCli('stream', 'replay', ...args);
-  await vi.waitFor(() => expect(FakeSdkSocket.instances).toHaveLength(1));
+  // The first parse in a run imports the whole command tree cold, which can
+  // take longer than waitFor's default second.
+  await vi.waitFor(() => expect(FakeSdkSocket.instances).toHaveLength(1), { timeout: 5_000 });
   const ws = FakeSdkSocket.instances[0];
   ws.open();
   await parsed;
@@ -188,7 +190,7 @@ describe.runIf(CHANNEL_TABLE)('oxa stream replay', () => {
   it('reports a connection that closes before opening', async () => {
     // The command stops inside the close handler, so its parse never settles.
     void parseCli('stream', 'replay', 'trades', 'BTC', '--start', START, '--end', END);
-    await vi.waitFor(() => expect(FakeSdkSocket.instances).toHaveLength(1));
+    await vi.waitFor(() => expect(FakeSdkSocket.instances).toHaveLength(1), { timeout: 5_000 });
     expect(() => FakeSdkSocket.instances[0].serverClose(1006)).toThrow(expect.objectContaining({ code: 4 }));
     expect(lastError().error).toBe('websocket closed before open (code=1006). Check the URL and your API key.');
   });
@@ -318,7 +320,7 @@ describe.skipIf(CHANNEL_TABLE)('oxa stream replay on an SDK older than the floor
 
   it('asks for the SDK release with the channel table', async () => {
     expect(await runCli('stream', 'replay', 'trades', 'BTC', '--start', START, '--end', END)).toBe(5);
-    expect(lastError().error).toMatch(/requires @0xarchive\/sdk 1\.15\.0 or newer/);
+    expect(lastError().error).toMatch(/requires @0xarchive\/sdk 1\.19\.0 or newer/);
     expect(FakeSdkSocket.instances).toHaveLength(0);
   });
 });
