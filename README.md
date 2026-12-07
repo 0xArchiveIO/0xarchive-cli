@@ -122,6 +122,7 @@ The examples in the rest of this README use `NOW`, `HOUR_AGO`, `DAY_AGO`, `WEEK_
 - First authenticated route: [Quick Start](https://docs.0xarchive.io/quickstart)
 - Full CLI guide: [CLI docs](https://docs.0xarchive.io/cli)
 - Claude Code, ChatGPT Codex, and coding-agent workflows: [AI Clients](https://docs.0xarchive.io/ai-clients)
+- Runnable scripts (candles to CSV, funding history, the L4 order book, liquidations): [examples/](https://github.com/0xArchiveIO/0xarchive-cli/tree/master/examples)
 - File-based pulls: [Data Catalog](https://www.0xarchive.io/data)
 - Plans and limits: [Pricing](https://www.0xarchive.io/pricing)
 - Machine-readable docs: [llms.txt](https://www.0xarchive.io/llms.txt) and [OpenAPI](https://www.0xarchive.io/openapi.json)
