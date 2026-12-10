@@ -1,6 +1,18 @@
 # Changelog
 
-## 1.15.0 - Unreleased
+## 1.16.0 - Unreleased
+
+Sports odds are not available yet, so `oxa sports`, added in 1.15.0, is removed.
+
+### Removed
+
+- `oxa sports` and its subcommands: `leagues`, `venues`, `coverage`, `events`, `event`, `odds` and `history`. The API does not serve the sports routes, so these commands could only exit with an error. `oxa sports` is now an unknown command.
+
+### Changed
+
+- Requires `@0xarchive/sdk` 1.15.0 or newer again, as in 1.14.0, since nothing in the CLI needs `client.sports`.
+
+## 1.15.0 - 2026-12-07
 
 ### Added
 

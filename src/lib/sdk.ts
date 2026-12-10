@@ -2,8 +2,8 @@
 // breadth, CVD, the HIP-3 oracle, HIP-4 questions and outcome slugs, wallet
 // classification, the symbol universe, liquidation and trigger levels, data
 // quality, Spot L4 history, webhooks, capabilities, the WebSocket channel
-// table, the Build-and-above datasets (trade intent, USDC flows, breadth
-// above the n-day moving average, and positioning), and sports odds.
+// table, and the Build-and-above datasets (trade intent, USDC flows, breadth
+// above the n-day moving average, and positioning).
 //
 // The interfaces below describe the calls the CLI makes, so the commands
 // type-check on their own and fail with a clear message on an SDK install
@@ -114,26 +114,6 @@ export interface BreadthMaResource {
  */
 export interface PositioningResource {
   current(params: { window: string }): Promise<SdkPage<unknown[]>>;
-}
-
-/**
- * Sports odds (`client.sports`, @0xarchive/sdk 1.19.0): the leagues and venues
- * served, each venue's coverage, canonical events, and each venue's prices
- * for an event now, at an instant, and over a window.
- */
-export interface SportsResource {
-  leagues: { list(): Promise<unknown[]> };
-  venues: { list(): Promise<unknown[]> };
-  coverage: { get(params?: Record<string, unknown>): Promise<unknown[]> };
-  events: {
-    list(params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
-    get(eventId: string): Promise<SdkPage<unknown>>;
-  };
-  odds: {
-    current(eventId: string, params?: Record<string, unknown>): Promise<SdkPage<unknown>>;
-    get(eventId: string, params?: Record<string, unknown>): Promise<SdkPage<unknown>>;
-    history(eventId: string, params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
-  };
 }
 
 export interface LiquidationLevelsResource {
@@ -322,24 +302,6 @@ export function getPositioningResource(client: OxArchive, venue: HyperliquidVenu
   const positioning = resource<Partial<PositioningResource>>(venueClient(client, venue), 'positioning', feature);
   if (typeof positioning.current !== 'function') sdkTooOld(feature);
   return positioning as PositioningResource;
-}
-
-/** Sports odds: `client.sports`. */
-export function getSportsResource(client: OxArchive): SportsResource {
-  const sports = resource<Partial<SportsResource>>(client, 'sports', 'sports odds');
-  if (
-    typeof sports.leagues?.list !== 'function' ||
-    typeof sports.venues?.list !== 'function' ||
-    typeof sports.coverage?.get !== 'function' ||
-    typeof sports.events?.list !== 'function' ||
-    typeof sports.events?.get !== 'function' ||
-    typeof sports.odds?.current !== 'function' ||
-    typeof sports.odds?.get !== 'function' ||
-    typeof sports.odds?.history !== 'function'
-  ) {
-    sdkTooOld('sports odds');
-  }
-  return sports as SportsResource;
 }
 
 export function getWalletsResource(client: OxArchive, venue: HyperliquidVenue): WalletsResource {
