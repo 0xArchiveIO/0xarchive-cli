@@ -21,7 +21,7 @@ npx @0xarchive/cli positions market --exchange hyperliquid --symbol BTC --side l
 
 - **One grammar.** `oxa <datatype> <verb> --exchange <venue>`, with `get`, `current`, `history` and `list`. Venues are `hyperliquid`, `hip3`, `hip4`, `spot`, `lighter` and `rh-lighter`; Lighter has two deployments: mainnet and Robinhood Chain.
 - **Built for agents and scripts.** JSON by default, stable `error_code` values on failure, documented exit codes, and `--out` to write a file.
-- **Every dataset.** Order books, trades, candles, funding, open interest, liquidations and their levels, L4 and L3 books, order flow, CVD, breadth, account positions and wallet classification, sports odds matched across venues, plus trade intent, USDC flows, breadth above the n-day moving average, positioning and the momentum factor on the Build plan and above.
+- **Every dataset.** Order books, trades, candles, funding, open interest, liquidations and their levels, L4 and L3 books, order flow, CVD, breadth, account positions and wallet classification, plus trade intent, USDC flows, breadth above the n-day moving average, positioning and the momentum factor on the Build plan and above.
 - **Streams and replay.** `oxa stream` subscribes to live WebSocket channels and replays history.
 - **Webhooks.** Create, dry-run and manage alert rules from the shell.
 - **Knows the coverage.** `oxa capabilities` says what each venue serves, over REST and WebSocket, and from when, with no key needed.
@@ -108,10 +108,6 @@ oxa cvd history --exchange hyperliquid --symbol BTC --start $DAY_AGO --end $NOW
 # Every symbol with its coverage dates, for one venue
 oxa symbols list --exchange hip3 --format pretty
 
-# Sports odds: upcoming NFL games, then each venue's moneyline prices for one of them
-oxa sports events --league nfl --status scheduled --format pretty
-oxa sports odds <event_id> --market moneyline --format pretty
-
 # Stream live Hyperliquid liquidations for a minute
 oxa stream liquidations BTC --duration-ms 60000
 
@@ -156,8 +152,6 @@ A datatype that only one venue serves sits under that venue: `oxa hip4 outcomes`
 
 The earlier forms keep working and run the same commands: `oxa trades fetch` (`oxa trades history`), `oxa candles`, `oxa prices`, and `oxa cvd <symbol>` (their `history`), `oxa summary` and `oxa freshness` (their `get`), `oxa instruments` and `oxa symbols` (their `list`), `oxa l3 ...` and `oxa accounts by-l1` (under `oxa lighter`), `oxa outcomes ...` (under `oxa hip4`), `oxa spot pair <symbol>` (`oxa spot pairs get`), and the Spot and HIP-4 market-data commands under `oxa spot` and `oxa hip4`.
 
-Sports odds sit under `oxa sports`: `leagues`, `venues`, `coverage` and `events` list, `event <event_id>` reads one event, `odds <event_id>` reads each venue's prices, and `history <event_id>` pages every price change. Their venues are the sports venues in `oxa sports venues`, chosen with `--venue` or `--venues`, not `--exchange`.
-
 Which venue serves which datatype, over REST and WebSocket, and from when, is `oxa capabilities`.
 
 ## Plans and Data Access
@@ -170,8 +164,7 @@ Every command below works on every plan, including Free, with these exceptions:
 - From November 23, 2026, after an account's first 30 days (counted from sign-up), Free data runs through yesterday (UTC): today's data and live streams need Build, and replays of past days stay on Free. In its first 30 days an account keeps today's data.
   - A command whose window reaches into today is answered with `forbidden` before it is charged, and the CLI exits with code 3. That is an `--end` or `--timestamp` at or after today's 00:00 UTC, a range without `--end` (it ends now), and every command that reads now: `orderbook get` without `--timestamp`, `funding current`, `oi current`, `summary`, recent trades, and positions without a time. The message names the last day Free serves (the latest instant is 23:59:59.999 UTC on that day), and the error line names the `required_plans` and the `upgrade_url`.
   - `oxa stream subscribe` is refused with `forbidden` (exit code 3), and so is an `oxa stream replay` whose `--end` is at or after today's 00:00 UTC.
-  - Instrument and pair lists, HIP-4 outcomes and questions, `freshness`, `auth test` and the sports odds commands (`oxa sports`) are never refused this way.
-- Sports odds (`oxa sports`) work on every plan, Free included, within Free's monthly credits and 30 days of history.
+  - Instrument and pair lists, HIP-4 outcomes and questions, `freshness` and `auth test` are never refused.
 
 Apart from these, Free includes every market, route, schema, and served depth, with history limited to the most recent rolling 30 days and a maximum 30-day span per request or replay. Build and above keep the full retained archive. See [Pricing](https://www.0xarchive.io/pricing) for plan capacity.
 
@@ -700,33 +693,6 @@ oxa data-quality positions-freshness --format pretty
 | `oxa data-quality latency` | Current WebSocket and REST latency per venue, with the lag of order book, fills, funding, and open interest data. |
 | `oxa data-quality sla` | SLA targets against actual uptime, data completeness, and p99 API latency for one month, with incidents and downtime. `--year` and `--month` pick the month (default the current one). |
 | `oxa data-quality positions-freshness` | One row per positions venue (Hyperliquid, HIP-3, and both Lighter deployments): the latest live snapshot and its age and quality, whether it is stale, the latest hourly snapshot, and `builtThrough` and `finalizedThrough`. |
-
-### `oxa sports ...` (sports odds)
-
-Main game lines (moneyline, spread and total) matched across venues, one canonical event per game. Each price is the venue's own number (`priceNative` in `priceFormat`) with its implied probability (`prob`), decimal and American odds, the best bid where the venue quotes one (`bidProb`), and the fee-inclusive price with its basis (`feeAdjusted`). `time` is the venue's (or the chain's) time of a price, null when the venue sends none; `observedAt` is when it was received. Each venue's coverage begins at its `availableFrom` in `oxa sports venues`.
-
-```bash
-oxa sports leagues --format pretty
-oxa sports venues --format pretty
-oxa sports coverage --venues kalshi,polymarket
-oxa sports events --league nfl --status scheduled --format pretty
-oxa sports event <event_id> --format pretty
-oxa sports odds <event_id> --market moneyline --format pretty
-oxa sports odds <event_id> --market spread --lines all --timestamp $HOUR_AGO
-oxa sports history <event_id> --venues kalshi --start $HOUR_AGO --end $NOW --limit 1000
-```
-
-| Subcommand | Description |
-|---|---|
-| `oxa sports leagues` | The leagues at least one venue lists, with those venues. The `league` id is what `--league` takes. |
-| `oxa sports venues` | The venues served: kind, price format, clock, whether they quote a bid, the fee schedule in force, and the first served instant (`availableFrom`). The `venue` slug is what `--venue` and `--venues` take. |
-| `oxa sports coverage` | Each venue's first served instant and its coverage gaps in a window: `not_collected` (no prices for that time) or `incomplete` (some changes were lost). `--venues` (default every venue), `--start` and `--end` (default the last 30 days). |
-| `oxa sports events` | Canonical events (games) by scheduled start, each with the venue listings matched to it. Filters: `--league`, `--status` (`scheduled`, `live`, `final`, `postponed`, `cancelled`), `--venue`. `--start` defaults to 24 hours ago and `--end` to 8 days after `--start`; `--limit` 1 to 1,000 (default 100). A page can be short, or empty, and still have more: follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. |
-| `oxa sports event <event_id>` | One event: its teams, scheduled start and status, each venue listing (title, participants, the venue's own start and status, match method and confidence), and the current main line of every market on every venue. `meta.asOf` is the instant the prices describe. |
-| `oxa sports odds <event_id>` | Each venue's prices now, or at `--timestamp`. `--market` (`moneyline`, `spread` or `total`), `--venues`, `--lines` (`main`, the default, or `all`, each line marked `main` or not) and `--outcomes` (`canonical`, the default, or `all`, which adds the outcomes off the canonical lines in `otherOutcomes`). A venue that was not collecting has `collected: false` and no prices, and `meta.notice` says why. Spread lines are keyed by the home team's handicap. |
-| `oxa sports history <event_id>` | Every change of every outcome's price, status or line over a window, across venues, in time order; each row is the outcome's full state after the change (`kind` is `new`, `change` or `removed`). `--market`, `--venues`, `--outcomes`; `--end` defaults to now and `--start` to 24 hours before `--end`; `--limit` 1 to 5,000 (default 1,000). Follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. Coverage gaps in the window are named in `meta.notice`. |
-
-Credits: `leagues`, `venues`, `coverage`, `events` (per page), `event` and `odds` use 1 credit per call, every venue included; `history` uses 1 credit per 1,000 rows, with a minimum of 1 per call. An event id that does not exist is answered with `not_found` (exit code 2); for an event merged into another, the message names the event to use. A venue that is not served is answered with `invalid_parameter`, and the error line lists the venues served in `valid_values`.
 
 ### `oxa positions ...` (account positions)
 
