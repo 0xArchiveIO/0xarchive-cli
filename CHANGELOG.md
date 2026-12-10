@@ -11,6 +11,7 @@ Sports odds are not available yet, so `oxa sports`, added in 1.15.0, is removed.
 ### Changed
 
 - Requires `@0xarchive/sdk` 1.15.0 or newer again, as in 1.14.0, since nothing in the CLI needs `client.sports`.
+- The package no longer includes a source map (`dist/cli.js.map`). The bundled CLI is not minified, so stack traces stay readable.
 
 ## 1.15.0 - 2026-12-07
 
