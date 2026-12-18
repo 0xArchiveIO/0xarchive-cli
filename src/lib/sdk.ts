@@ -151,6 +151,15 @@ export interface SecResource {
   companies: { list(params?: Record<string, unknown>): Promise<unknown[]> };
 }
 
+/**
+ * The text of SEC filings (`client.sec.filings`, @0xarchive/sdk 1.23.0): a
+ * filing's documents, and one page of a document's text.
+ */
+export interface SecDocumentsResource {
+  documents(accession: string): Promise<SdkPage<unknown[]>>;
+  document(accession: string, seq: number, params?: Record<string, unknown>): Promise<SdkPage<unknown>>;
+}
+
 /** Filings of companies with a HIP-3 market (`client.hyperliquid.hip3.filings`, @0xarchive/sdk 1.22.0). */
 export interface Hip3FilingsResource {
   list(params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
@@ -374,6 +383,16 @@ export function getSecResource(client: OxArchive): SecResource {
     sdkTooOld('SEC filings');
   }
   return sec as SecResource;
+}
+
+/** The text of SEC filings: `client.sec.filings.documents` and `client.sec.filings.document`. */
+export function getSecDocumentsResource(client: OxArchive): SecDocumentsResource {
+  const sec = resource<{ filings?: Partial<SecDocumentsResource> }>(client, 'sec', 'SEC filing text');
+  const filings = sec.filings;
+  if (typeof filings?.documents !== 'function' || typeof filings?.document !== 'function') {
+    sdkTooOld('SEC filing text');
+  }
+  return filings as SecDocumentsResource;
 }
 
 /** HIP-3 filings with each perp's reaction: `client.hyperliquid.hip3.filings`. */

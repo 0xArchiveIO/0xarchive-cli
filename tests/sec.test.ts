@@ -8,7 +8,7 @@ import { captureIo, lastError, runCli, stdoutJson, stdoutText } from './helpers.
 
 // SEC EDGAR: `oxa sec filings|filing|facts|companies` and `oxa hip3 filings`.
 // Each test parses a real argument vector with the command tree against a
-// stubbed `client.sec` and `client.hyperliquid.hip3.filings` (SDK 1.22.0),
+// stubbed `client.sec` and `client.hyperliquid.hip3.filings` (SDK 1.23.0),
 // with bodies in the shapes the /v1/sec routes and /v1/hyperliquid/hip3/filings
 // return, camelCased as the SDK returns them. The filings, facts and company
 // are NVIDIA's as SEC EDGAR records them; the reaction mids are xyz:NVDA's
@@ -17,7 +17,7 @@ import { captureIo, lastError, runCli, stdoutJson, stdoutText } from './helpers.
 const sdk = vi.hoisted(() => {
   const fresh = () => ({
     sec: {
-      filings: { list: vi.fn(), get: vi.fn() },
+      filings: { list: vi.fn(), get: vi.fn(), documents: vi.fn(), document: vi.fn() },
       facts: { history: vi.fn() },
       companies: { list: vi.fn() },
     } as Record<string, any> | undefined,
@@ -381,15 +381,194 @@ describe('oxa sec', () => {
       async (args) => {
         sdk.state.client.sec = undefined;
         expect(await runCli(...args)).toBe(5);
-        expect(lastError().error).toBe('Support for SEC filings requires @0xarchive/sdk 1.22.0 or newer. Reinstall @0xarchive/cli to pick it up.');
+        expect(lastError().error).toBe('Support for SEC filings requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.');
       },
     );
 
     it('names the SDK floor when an SEC method is missing', async () => {
       delete sdk.state.client.sec!.facts.history;
       expect(await runCli('sec', 'companies')).toBe(5);
-      expect(lastError().error).toContain('requires @0xarchive/sdk 1.22.0 or newer');
+      expect(lastError().error).toContain('requires @0xarchive/sdk 1.23.0 or newer');
     });
+  });
+});
+
+// The 8-K's documents as the text loader read them (descriptions from SEC's
+// index page). original_length is illustrative.
+const doc = (seq: number, type: string, filename: string, description: string | null, size: number, textLength: number, omitted: string | null) => ({
+  accession: ACCESSION,
+  seq,
+  type,
+  filename,
+  description,
+  markup: omitted === null ? 'html' : null,
+  size,
+  text_available: omitted === null,
+  text_length: textLength,
+  original_length: omitted === null ? size : 0,
+  text_truncated: false,
+  text_omitted: omitted,
+  url: `${FOLDER}/${filename}`,
+});
+
+const DOCUMENTS = [
+  doc(1, '8-K', 'nvda-20261117.htm', '8-K', 26826, 4347, null),
+  doc(2, 'EX-99.1', 'q3fy27pr.htm', 'EX-99.1', 347955, 25330, null),
+  doc(5, 'EX-101.SCH', 'nvda-20261117.xsd', 'XBRL TAXONOMY EXTENSION SCHEMA DOCUMENT', 2140, 0, 'xbrl'),
+  doc(8, 'GRAPHIC', 'nvdalogoa19.jpg', 'NVDA LOGO', 18540, 0, 'attachment'),
+];
+
+/** The press release's first characters as held; pages below are shortened to pieces of them. */
+const PRESS_RELEASE_START =
+  'NVIDIA Announces Financial Results for Third Quarter Fiscal 2027\n•Revenue of $115.8 billion, up 103% from a year ago\n•Data Center revenue of $107.6 billion, up ';
+
+const textPage = (text: string, offset: number, length: number) => ({
+  accession: ACCESSION,
+  seq: 2,
+  type: 'EX-99.1',
+  filename: 'q3fy27pr.htm',
+  description: 'EX-99.1',
+  markup: 'html',
+  format: 'text',
+  text,
+  offset,
+  length,
+  text_length: 25330,
+  text_truncated: false,
+  url: `${FOLDER}/q3fy27pr.htm`,
+});
+
+describe('oxa sec documents and document', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    sdk.reset();
+    captureIo();
+    vi.stubEnv('OXA_API_KEY', 'test-key');
+    dir = mkdtempSync(join(tmpdir(), 'oxa-sec-docs-'));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const filings = () => sdk.state.client.sec!.filings;
+
+  it('documents lists the filing\'s documents as JSON', async () => {
+    filings().documents.mockResolvedValue(sdkPage(DOCUMENTS));
+    expect(await runCli('sec', 'documents', ACCESSION)).toBe(0);
+    expect(filings().documents).toHaveBeenCalledWith(ACCESSION);
+    const out = stdoutJson();
+    expect(out.data.map((d: any) => [d.seq, d.textAvailable, d.textOmitted])).toEqual([
+      [1, true, null],
+      [2, true, null],
+      [5, false, 'xbrl'],
+      [8, false, 'attachment'],
+    ]);
+    expect(out.meta).toBeUndefined();
+  });
+
+  it('documents prints which documents have text in pretty output', async () => {
+    filings().documents.mockResolvedValue(sdkPage(DOCUMENTS));
+    expect(await runCli('sec', 'documents', ACCESSION, '--format', 'pretty')).toBe(0);
+    const text = stdoutText();
+    expect(text).toContain(`Documents of ${ACCESSION}, 4 documents`);
+    expect(text).toContain('q3fy27pr.htm');
+    expect(text).toContain('25330');
+    expect(text).toContain('no (attachment)');
+    expect(text).toContain('NVDA LOGO');
+  });
+
+  it('documents keeps the notice of a filing whose text is not held', async () => {
+    const notice = 'The text of this filing is not held.';
+    filings().documents.mockResolvedValue(sdkPage([], { notice, coverage_from: '1992-07-28T04:00:00.000Z' }));
+    expect(await runCli('sec', 'documents', '0000002488-90-000001')).toBe(0);
+    expect(stdoutJson().meta).toEqual({ notice, coverageFrom: '1992-07-28T04:00:00.000Z' });
+  });
+
+  it('document sends --as, --limit and --cursor and prints the page envelope', async () => {
+    filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 1000), { has_more: true, next_cursor: 'c1000' }));
+    expect(await runCli('sec', 'document', ACCESSION, '2', '--as', 'original', '--limit', '1000', '--cursor', 'c0')).toBe(0);
+    expect(filings().document).toHaveBeenCalledWith(ACCESSION, 2, { format: 'original', limit: 1000, cursor: 'c0' });
+    const out = stdoutJson();
+    expect(out.data).toMatchObject({ seq: 2, textLength: 25330, offset: 0, length: 1000 });
+    expect(out.data.text).toBe(PRESS_RELEASE_START);
+    expect(out).toMatchObject({ nextCursor: 'c1000', has_more: true });
+  });
+
+  it('document prints the text and the next-page hint in pretty output', async () => {
+    filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 1000), { has_more: true, next_cursor: 'c1000' }));
+    expect(await runCli('sec', 'document', ACCESSION, '2', '--format', 'pretty')).toBe(0);
+    expect(filings().document).toHaveBeenCalledWith(ACCESSION, 2, {});
+    const text = stdoutText();
+    expect(text).toContain('EX-99.1 q3fy27pr.htm (document 2 of');
+    expect(text).toContain('1 to 1000 of 25330');
+    expect(text).toContain('NVIDIA Announces Financial Results for Third Quarter Fiscal 2027');
+    expect(text).toContain('rerun with --cursor c1000');
+  });
+
+  it('document --all follows every page and writes the text itself to stdout', async () => {
+    const a = PRESS_RELEASE_START.slice(0, 65);
+    const b = PRESS_RELEASE_START.slice(65);
+    filings()
+      .document.mockResolvedValueOnce(sdkPage(textPage(a, 0, a.length), { has_more: true, next_cursor: `c${a.length}` }))
+      .mockResolvedValueOnce(sdkPage(textPage(b, a.length, b.length), { has_more: false }));
+    expect(await runCli('sec', 'document', ACCESSION, '2', '--all', '--limit', '1000')).toBe(0);
+    expect(filings().document).toHaveBeenNthCalledWith(1, ACCESSION, 2, { limit: 1000 });
+    expect(filings().document).toHaveBeenNthCalledWith(2, ACCESSION, 2, { limit: 1000, cursor: `c${a.length}` });
+    expect(stdoutText()).toBe(`${PRESS_RELEASE_START}\n`);
+  });
+
+  it('document --all --out writes the text to the file and a JSON summary', async () => {
+    const out = join(dir, 'press-release.txt');
+    filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 160), { has_more: false }));
+    expect(await runCli('sec', 'document', ACCESSION, '2', '--all', '--out', out)).toBe(0);
+    expect(readFileSync(out, 'utf8')).toBe(PRESS_RELEASE_START);
+    expect(stdoutJson()).toEqual({
+      written_to: out,
+      accession: ACCESSION,
+      seq: 2,
+      format: 'text',
+      characters: [...PRESS_RELEASE_START].length,
+      pages: 1,
+      url: `${FOLDER}/q3fy27pr.htm`,
+    });
+  });
+
+  it('document --all stops when a page repeats its cursor', async () => {
+    filings().document.mockResolvedValue(sdkPage(textPage('x', 0, 1), { has_more: true, next_cursor: 'c1' }));
+    expect(await runCli('sec', 'document', ACCESSION, '2', '--all')).not.toBe(0);
+    expect(lastError().error).toContain('cursor it was sent');
+  });
+
+  it('a document without text comes back as the API error naming SEC\'s copy', async () => {
+    const message = `Document 8 of filing ${ACCESSION} has no text held (attachment: an image, PDF, spreadsheet or archive). SEC's copy: ${FOLDER}/nvdalogoa19.jpg`;
+    filings().document.mockRejectedValue(apiError(404, 'not_found', message));
+    expect(await runCli('sec', 'document', ACCESSION, '8')).not.toBe(0);
+    expect(lastError().error).toContain(`${FOLDER}/nvdalogoa19.jpg`);
+  });
+
+  it.each([
+    [['sec', 'document', ACCESSION, '0'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "0").'],
+    [['sec', 'document', ACCESSION, 'x'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "x").'],
+    [['sec', 'document', 'nvda', '2'], 'An accession number is required, such as 0001045810-26-000088 (got "nvda").'],
+    [['sec', 'document', ACCESSION, '2', '--as', 'html'], 'Invalid --as "html". Must be text or original.'],
+    [['sec', 'document', ACCESSION, '2', '--limit', '999'], '--limit must be a whole number from 1000 to 1000000 (got 999)'],
+    [['sec', 'document', ACCESSION, '2', '--all', '--cursor', 'c1000'], '--all reads every page from the start; leave out --cursor.'],
+    [['sec', 'documents', '1045810'], 'An accession number is required, such as 0001045810-26-000088 (got "1045810").'],
+  ])('refuses %j before any request', async (args, message) => {
+    expect(await runCli(...args)).toBe(2);
+    expect(lastError()).toEqual({ error: message, code: 2, type: 'validation' });
+    expect(filings().document).not.toHaveBeenCalled();
+    expect(filings().documents).not.toHaveBeenCalled();
+  });
+
+  it('names the SDK floor on an SDK without the filing text', async () => {
+    delete filings().documents;
+    expect(await runCli('sec', 'documents', ACCESSION)).toBe(5);
+    expect(lastError().error).toBe('Support for SEC filing text requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.');
   });
 });
 
@@ -485,6 +664,6 @@ describe('oxa hip3 filings', () => {
   it('names the SDK floor on an SDK without HIP-3 filings', async () => {
     sdk.state.client.hip3Filings = undefined;
     expect(await runCli('hip3', 'filings')).toBe(5);
-    expect(lastError().error).toBe('Support for HIP-3 filings requires @0xarchive/sdk 1.22.0 or newer. Reinstall @0xarchive/cli to pick it up.');
+    expect(lastError().error).toBe('Support for HIP-3 filings requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.');
   });
 });
