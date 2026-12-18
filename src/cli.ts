@@ -69,6 +69,13 @@ import {
   sportsHistoryCommand,
 } from './commands/sports.js';
 import {
+  secFilingsCommand,
+  secFilingCommand,
+  secFactsCommand,
+  secCompaniesCommand,
+  hip3FilingsCommand,
+} from './commands/sec.js';
+import {
   dataQualityStatusCommand,
   dataQualityCoverageCommand,
   dataQualityIncidentsCommand,
@@ -139,7 +146,7 @@ import { capabilitiesCommand } from './commands/capabilities.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
 
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 
 const EXCHANGE_DESC =
   'Exchange: hyperliquid, hip3, hip4, lighter, or rh-lighter. ' +
@@ -707,6 +714,71 @@ sports
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(sportsHistoryCommand);
+
+// ── oxa sec filings / filing / facts / companies ────────────────────────
+
+const sec = program
+  .command('sec')
+  .description(
+    'SEC EDGAR: filings with their exact acceptance time, financial facts as known at any past time, and companies with their Hyperliquid markets. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans',
+  );
+
+const SEC_FORM_DESC = 'Form types as SEC writes them, comma-separated (e.g. 8-K,10-Q), up to 20';
+const SEC_ITEMS_DESC = 'Form 8-K item codes, comma-separated (e.g. 2.02 for results), up to 20: filings carrying any of them';
+
+sec
+  .command('filings')
+  .description(
+    'List filings, newest first by acceptance time, one per filing with every filer. Without a company, the last 30 days by default. 1 credit per page',
+  )
+  .option('--cik <cik>', 'Company CIK, up to 10 digits (one of --cik, --ticker, --market)')
+  .option('--ticker <ticker>', 'Stock ticker as SEC lists it (e.g. NVDA), resolved to its CIK')
+  .option('--market <symbol>', 'A Hyperliquid market (e.g. xyz:NVDA, case-sensitive), resolved through the curated company map')
+  .option('--form <forms>', SEC_FORM_DESC)
+  .option('--items <codes>', SEC_ITEMS_DESC)
+  .option('--start <time>', 'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end, or the archive start with a company')
+  .option('--end <time>', 'Latest acceptance time (ISO 8601 or Unix ms); defaults to now')
+  .option('--limit <n>', 'Filings per page, 1 to 200 (default 50)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window)')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(secFilingsCommand);
+
+sec
+  .command('filing <accession>')
+  .description('Get one filing by accession number (e.g. 0001045810-26-000088), with every filer, its 8-K items and the sec.gov links. 1 credit')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(secFilingCommand);
+
+sec
+  .command('facts')
+  .description(
+    "Get a company's reported values of one XBRL concept, one per period. With --as-of, only filings accepted by then: the first-reported value before a restatement, the restated one after. 1 credit",
+  )
+  .option('--cik <cik>', 'Company CIK (one of --cik and --ticker)')
+  .option('--ticker <ticker>', 'Stock ticker as SEC lists it (e.g. NVDA)')
+  .option('--concept <concept>', 'XBRL concept (e.g. NetIncomeLoss, or us-gaap:Revenues with its taxonomy). Required')
+  .option('--unit <unit>', 'Unit (e.g. USD, USD/shares, shares); default every unit')
+  .option('--start <time>', 'Earliest period end (ISO 8601 or Unix ms; the UTC date counts)')
+  .option('--end <time>', 'Latest period end (ISO 8601 or Unix ms; the UTC date counts)')
+  .option('--as-of <time>', 'What was known at this time (ISO 8601 or Unix ms); default now')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(secFactsCommand);
+
+sec
+  .command('companies [query]')
+  .description(
+    'Find companies by CIK, ticker or part of the name, with their tickers, exchanges and Hyperliquid markets. Without a query, the companies with a Hyperliquid market. 1 credit',
+  )
+  .option('--q <query>', 'The search, as an option instead of the argument')
+  .option('--limit <n>', 'Companies, 1 to 100 (default 20)')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(secCompaniesCommand);
 
 // ── oxa liquidations history / volume / user ────────────────────────────
 
@@ -1433,6 +1505,23 @@ hip3Oracle
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(hip3OracleDiscoveryBounds);
+
+hip3
+  .command('filings')
+  .description(
+    'List SEC filings of companies with a HIP-3 market, each market with what the perp did after: the mid at acceptance and at +5m, +1h, +24h and the next 09:30 ET open. From 2026-02-16 16:57 UTC. Source: SEC EDGAR. Build and above, 1 credit per page',
+  )
+  .option('--symbol <symbol>', 'One HIP-3 market (e.g. xyz:NVDA, case-sensitive): its company\'s filings and this market\'s reaction only')
+  .option('--form <forms>', SEC_FORM_DESC)
+  .option('--items <codes>', SEC_ITEMS_DESC)
+  .option('--start <time>', 'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end, or the first HIP-3 order book with --symbol')
+  .option('--end <time>', 'Latest acceptance time (ISO 8601 or Unix ms); defaults to now')
+  .option('--limit <n>', 'Filings per page, 1 to 200 (default 50)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window)')
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(hip3FilingsCommand);
 
 // ── oxa stream <channel> <symbol> ───────────────────────────────────────
 // Realtime WebSocket streaming. Emits one JSON record per stdout line

@@ -3,7 +3,8 @@
 // classification, the symbol universe, liquidation and trigger levels, data
 // quality, Spot L4 history, webhooks, capabilities, the WebSocket channel
 // table, the Build-and-above datasets (trade intent, USDC flows, breadth
-// above the n-day moving average, and positioning), and sports odds.
+// above the n-day moving average, and positioning), sports odds, and SEC
+// EDGAR filings and financial facts.
 //
 // The interfaces below describe the calls the CLI makes, so the commands
 // type-check on their own and fail with a clear message on an SDK install
@@ -134,6 +135,25 @@ export interface SportsResource {
     get(eventId: string, params?: Record<string, unknown>): Promise<SdkPage<unknown>>;
     history(eventId: string, params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
   };
+}
+
+/**
+ * SEC EDGAR (`client.sec`, @0xarchive/sdk 1.22.0): filings, one filing by
+ * accession number, a company's reported XBRL values as known at a time, and
+ * companies with their Hyperliquid markets.
+ */
+export interface SecResource {
+  filings: {
+    list(params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
+    get(accession: string): Promise<unknown>;
+  };
+  facts: { history(params: Record<string, unknown>): Promise<SdkPage<unknown[]>> };
+  companies: { list(params?: Record<string, unknown>): Promise<unknown[]> };
+}
+
+/** Filings of companies with a HIP-3 market (`client.hyperliquid.hip3.filings`, @0xarchive/sdk 1.22.0). */
+export interface Hip3FilingsResource {
+  list(params?: Record<string, unknown>): Promise<SdkPage<unknown[]>>;
 }
 
 export interface LiquidationLevelsResource {
@@ -340,6 +360,27 @@ export function getSportsResource(client: OxArchive): SportsResource {
     sdkTooOld('sports odds');
   }
   return sports as SportsResource;
+}
+
+/** SEC EDGAR: `client.sec`. */
+export function getSecResource(client: OxArchive): SecResource {
+  const sec = resource<Partial<SecResource>>(client, 'sec', 'SEC filings');
+  if (
+    typeof sec.filings?.list !== 'function' ||
+    typeof sec.filings?.get !== 'function' ||
+    typeof sec.facts?.history !== 'function' ||
+    typeof sec.companies?.list !== 'function'
+  ) {
+    sdkTooOld('SEC filings');
+  }
+  return sec as SecResource;
+}
+
+/** HIP-3 filings with each perp's reaction: `client.hyperliquid.hip3.filings`. */
+export function getHip3FilingsResource(client: OxArchive): Hip3FilingsResource {
+  const filings = resource<Partial<Hip3FilingsResource>>(venueClient(client, 'hip3'), 'filings', 'HIP-3 filings');
+  if (typeof filings.list !== 'function') sdkTooOld('HIP-3 filings');
+  return filings as Hip3FilingsResource;
 }
 
 export function getWalletsResource(client: OxArchive, venue: HyperliquidVenue): WalletsResource {

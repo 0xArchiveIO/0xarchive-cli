@@ -158,6 +158,8 @@ The earlier forms keep working and run the same commands: `oxa trades fetch` (`o
 
 Sports odds sit under `oxa sports`: `leagues`, `venues`, `coverage` and `events` list, `event <event_id>` reads one event, `odds <event_id>` reads each venue's prices, and `history <event_id>` pages every recorded price change. Their venues are the sports venues in `oxa sports venues`, chosen with `--venue` or `--venues`, not `--exchange`.
 
+SEC EDGAR data sits under `oxa sec` in the same form: `filings` and `companies` list, `filing <accession>` reads one filing, and `facts` reads a company's reported values. It belongs to no venue, so it takes no `--exchange`; the filings of companies with a HIP-3 market, with what each perp did after them, are `oxa hip3 filings`.
+
 Which venue serves which datatype, over REST and WebSocket, and from when, is `oxa capabilities`.
 
 ## Plans and Data Access
@@ -167,6 +169,7 @@ Every command below works on every plan, including Free, with these exceptions:
 - The live `mempool` stream (`oxa stream subscribe mempool`) is included with the Pro, Scale and Enterprise plans.
 - The momentum factor (`oxa factors momentum`) is included with the Build, Pro, Scale and Enterprise plans. On Free, the API answers `forbidden` and the CLI exits with code 3, with the same error line as the four datasets below.
 - Four datasets are included with the Build, Pro, Scale and Enterprise plans: trade intent (`oxa trade-intent`), USDC flows (`oxa usdc-flows`), breadth above the n-day moving average (`oxa breadth above-ma`), and positioning (`oxa positioning`). On Free, the API answers `forbidden` and the CLI exits with code 3; the error line names the `datatype`, the `required_plans` and the `upgrade_url`.
+- SEC EDGAR filings and financial facts (`oxa sec`, `oxa hip3 filings`) are included with the Build, Pro, Scale and Enterprise plans, with the same `forbidden` answer and exit code 3 on Free.
 - From November 23, 2026, after an account's first 30 days (counted from sign-up), Free data runs through yesterday (UTC): today's data and live streams need Build, and replays of past days stay on Free. In its first 30 days an account keeps today's data.
   - A command whose window reaches into today is answered with `forbidden` before it is charged, and the CLI exits with code 3. That is an `--end` or `--timestamp` at or after today's 00:00 UTC, a range without `--end` (it ends now), and every command that reads now: `orderbook get` without `--timestamp`, `funding current`, `oi current`, `summary`, recent trades, and positions without a time. The message names the last day Free serves (the latest instant is 23:59:59.999 UTC on that day), and the error line names the `required_plans` and the `upgrade_url`.
   - `oxa stream subscribe` is refused with `forbidden` (exit code 3), and so is an `oxa stream replay` whose `--end` is at or after today's 00:00 UTC.
@@ -731,6 +734,32 @@ oxa sports history <event_id> --venues kalshi --start $HOUR_AGO --end $NOW --lim
 | `oxa sports history <event_id>` | Every recorded change of an outcome's price, status or line over a window, across venues, in time order; each row is the outcome's full state after the change (`kind` is `new`, `change` or `removed`). `--market`, `--venues`, `--outcomes`; `--end` defaults to now and `--start` to 24 hours before `--end`; `--limit` 1 to 5,000 (default 1,000). Follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. Coverage gaps in the window are named in `meta.notice`. |
 
 Credits: `leagues`, `venues`, `coverage`, `events` (per page), `event` and `odds` use 1 credit per call, every venue included; `history` uses 1 credit per 1,000 rows, with a minimum of 1 per call. An event id that does not exist is answered with `not_found` (exit code 2); for an event merged into another, the message names the event to use. A venue that is not served is answered with `invalid_parameter`, and the error line lists the venues served in `valid_values`.
+
+### `oxa sec ...` (SEC EDGAR filings and financial facts)
+
+Every company's SEC EDGAR filings with the time EDGAR accepted each one, to the second (`acceptedAt`, UTC) and when 0xArchive first held it (`observedAt`; for filings loaded from SEC's archive the two are equal); each company's reported XBRL values as known at any past time; and companies with their Hyperliquid markets. Source: SEC EDGAR. 0xArchive is not affiliated with the SEC, and the SEC does not endorse it.
+
+```bash
+oxa sec filings --ticker NVDA --form 8-K --items 2.02 --limit 5 --format pretty
+oxa sec filings --market xyz:NVDA --start 2026-01-01T00:00:00Z
+oxa sec filing 0001045810-26-000088 --format pretty
+oxa sec facts --ticker NVDA --concept NetIncomeLoss --unit USD --start 2016-05-01 --end 2016-05-01 --as-of 2016-11-22T21:00:00Z
+oxa sec companies nvidia --format pretty
+oxa sec companies --format pretty
+oxa hip3 filings --symbol xyz:NVDA --items 2.02 --format pretty
+```
+
+| Subcommand | Description |
+|---|---|
+| `oxa sec filings` | Filings, newest first by acceptance time, one per filing with every filer, its 8-K items with SEC's titles and the sec.gov links. One company: `--cik`, `--ticker` (resolved to its CIK through SEC's ticker list) or `--market` (a Hyperliquid market such as `xyz:NVDA`, resolved through a curated company map, so `xyz:CL`, crude oil, is not Colgate). `--form` (`8-K,10-Q`) and `--items` (Form 8-K item codes, `2.02` for results), each up to 20, comma-separated. `--end` defaults to now; `--start` to 30 days before `--end`, or to the start of the archive with a company. `--limit` 1 to 200 (default 50). Follow `nextCursor` with `--cursor` and the same filters and window. |
+| `oxa sec filing <accession>` | One filing by accession number (`0001045810-26-000088`), with every filer. |
+| `oxa sec facts` | One reported value per period of one XBRL concept: `--cik` or `--ticker`, `--concept` (`NetIncomeLoss`, or `us-gaap:Revenues` with its taxonomy), `--unit` (`USD`, `USD/shares`, `shares`). `--start` and `--end` bound the period end. With `--as-of`, only filings accepted by then count, the latest per period: before a restatement the first-reported value, after it the restated one; `firstValue`, `firstAccession` and `reports` show whether a period was restated, and JSON output keeps `meta.asOf`. More than 20,000 reports in one call is answered with `invalid_parameter`: add `--unit`, or narrow `--start` and `--end`. |
+| `oxa sec companies [query]` | Companies by CIK, ticker or part of the name (the argument, or `--q`), with their tickers, exchanges, SIC and Hyperliquid markets. Without a query, the companies that have a Hyperliquid market. `--limit` 1 to 100 (default 20). |
+| `oxa hip3 filings` | Filings of companies with a HIP-3 market, each market with its `reaction`: the order book's mid at acceptance (`at`) and at `5m`, `1h`, `24h` and `nextOpen` (the next regular US equity open, 09:30 ET), each with `movePct`, the move from the mid at acceptance in percent. A mid is the latest book at or before its point, no older than 15 minutes, else null (never 0); `reaction` is null until the filing has been measured, and `status` is `measuring` until every point has passed, then `final`. `--symbol` (`xyz:NVDA`) keeps one market. From the first HIP-3 order book, 2026-02-16 16:57 UTC: an earlier `--start` sets `meta.coverageFrom` and `meta.notice`. Other flags as `oxa sec filings`. |
+
+Coverage: filings from 1980-01-02 05:00 UTC, the earliest acceptance time in SEC's archive; financial facts reported in filings from 2009-04-15 (the values cover earlier periods too); HIP-3 filings from 2026-02-16 16:57 UTC.
+
+Plans and credits: Build, Pro, Scale and Enterprise; on Free the API answers `forbidden` (exit code 3). Each call uses 1 credit. A filing that is not held, a ticker no SEC company has, or a market that is not a company is answered with `not_found`; a malformed value with `invalid_parameter`, naming it in `param`. Values the CLI can check (one company flag, CIKs, item codes, accession numbers, page sizes) exit with code 2 before any request.
 
 ### `oxa positions ...` (account positions)
 
