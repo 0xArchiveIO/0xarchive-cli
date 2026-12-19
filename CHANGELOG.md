@@ -4,7 +4,7 @@
 
 ### Added
 
-- `oxa sec documents <accession>`: every document of a filing by sequence, with its type, file name, description, whether its text is held (`textAvailable`; `textOmitted` says why not: `attachment`, `xbrl`, `data` or `empty`), its length in characters and SEC's own copy. A filing whose text is not held yet is an empty list with `meta.notice`, kept in JSON output.
+- `oxa sec documents <accession>`: every document of a filing by sequence, with its type, file name, description, whether its text is held (`textAvailable`; `textOmitted` says why not: `attachment`, `xbrl`, `data` or `empty`), its length in characters and SEC's own copy. A filing whose text is not held yet is an empty list with `meta.notice`, kept in JSON output. Filing text is being loaded from SEC's daily feed archive (1995-09-15 onward); coverage grows daily until complete.
 - `oxa sec document <accession> <seq>`: a document's text with the markup taken out, or as filed with `--as original`, up to `--limit` characters a page (1,000 to 1,000,000, default 1,000,000), paged with `--cursor`. `--all` reads every page and writes the text itself to stdout, or to `--out` with a JSON summary. The text's form is `--as`, not `--format`, which keeps choosing the output (`json` or `pretty`).
 - Document sequence numbers, `--as`, `--limit` and `--all` with `--cursor` exit with code 2 before any request.
 
