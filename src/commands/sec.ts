@@ -1,5 +1,5 @@
-// `oxa sec ...` and `oxa hip3 filings`: SEC EDGAR data through the SDK's SEC
-// resources. Filings with the time EDGAR accepted each one, to the second,
+// `oxa sec <datatype> <verb>` and `oxa hip3 filings list`: SEC EDGAR data
+// through the SDK's SEC resources. Filings with the time EDGAR accepted each one, to the second,
 // one filing by accession number, the documents of a filing and the text of
 // each, a company's reported XBRL values as known
 // at any past time, companies with their Hyperliquid markets, and the filings
@@ -240,7 +240,10 @@ export async function secFilingCommand(accessionRaw: string, options: BaseOption
       prettyHeader(`${cell(field(filing, 'form'))} ${accession}`);
       prettyField('Companies', rows(field(filing, 'companies')).map((c) => `${cell(field(c, 'name'))} (CIK ${cell(field(c, 'cik'))})`).join('; '));
       prettyField('Accepted', cell(field(filing, 'acceptedAt', 'accepted_at') ?? null));
-      prettyField('Observed', cell(field(filing, 'observedAt', 'observed_at') ?? null));
+      // Null for filings loaded from SEC's archive, where the time 0xArchive
+      // first held them was not recorded: shown as such, never as a time.
+      const observed = field(filing, 'observedAt', 'observed_at');
+      prettyField('Observed', observed === undefined ? "not recorded (loaded from SEC's archive)" : cell(observed));
       prettyField('Filed', field(filing, 'filedDate', 'filed_date') as string | undefined);
       prettyField('Period of report', cell(field(filing, 'periodOfReport', 'period_of_report') ?? null));
       for (const item of rows(field(filing, 'items'))) {
@@ -260,7 +263,7 @@ function seqArg(raw: string | undefined): number {
   const t = (raw ?? '').trim();
   const n = Number(t);
   if (!/^\d{1,6}$/.test(t) || n < 1) {
-    exitError(`A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "${t}").`, EXIT.VALIDATION);
+    exitError(`A document sequence number is required (1, 2, ...), from "oxa sec documents list <accession>" (got "${t}").`, EXIT.VALIDATION);
   }
   return n;
 }
@@ -311,7 +314,7 @@ export async function secDocumentsCommand(accessionRaw: string, options: Documen
           ];
         }),
       );
-      prettyDim('Read one with "oxa sec document <accession> <seq>". Source: SEC EDGAR.');
+      prettyDim('Read one with "oxa sec documents get <accession> <seq>". Source: SEC EDGAR.');
     });
   });
 }

@@ -6,7 +6,8 @@ import { OxArchiveError, PlanRequiredError } from '@0xarchive/sdk';
 import { transformKeys } from '../src/lib/http.js';
 import { captureIo, lastError, runCli, stdoutJson, stdoutText } from './helpers.js';
 
-// SEC EDGAR: `oxa sec filings|filing|facts|companies` and `oxa hip3 filings`.
+// SEC EDGAR: `oxa sec filings list|get`, `oxa sec documents list|get`,
+// `oxa sec facts history`, `oxa sec companies list` and `oxa hip3 filings list`.
 // Each test parses a real argument vector with the command tree against a
 // stubbed `client.sec` and `client.hyperliquid.hip3.filings` (SDK 1.23.0),
 // with bodies in the shapes the /v1/sec routes and /v1/hyperliquid/hip3/filings
@@ -68,8 +69,9 @@ const EARNINGS_8K = {
   accepted_at_ms: ACCEPTED_MS,
   filed_date: '2026-11-17',
   period_of_report: '2026-11-17',
-  observed_at: ACCEPTED,
-  observed_at_ms: ACCEPTED_MS,
+  // Loaded from SEC's archive: the time 0xArchive first held it was not recorded.
+  observed_at: null,
+  observed_at_ms: null,
   companies: [{ cik: 1045810, name: 'NVIDIA CORP' }],
   primary_document: 'nvda-20261117.htm',
   size_bytes: 1062246,
@@ -158,11 +160,11 @@ describe('oxa sec', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  describe('filings', () => {
+  describe('filings list', () => {
     it('sends every filter and keeps the cursor', async () => {
       sec().filings.list.mockResolvedValue(sdkPage([EARNINGS_8K], { has_more: true, next_cursor: CURSOR }));
       const code = await runCli(
-        'sec', 'filings', '--ticker', 'NVDA', '--form', '8-K, 10-Q,8-K', '--items', '2.02',
+        'sec', 'filings', 'list', '--ticker', 'NVDA', '--form', '8-K, 10-Q,8-K', '--items', '2.02',
         '--start', '2026-11-01T00:00:00Z', '--end', ACCEPTED, '--limit', '1',
       );
       expect(code).toBe(0);
@@ -184,12 +186,12 @@ describe('oxa sec', () => {
 
     it('sends nothing for the defaults, and a CIK or market as given', async () => {
       sec().filings.list.mockResolvedValue(sdkPage([], { has_more: false }));
-      expect(await runCli('sec', 'filings')).toBe(0);
+      expect(await runCli('sec', 'filings', 'list')).toBe(0);
       expect(sec().filings.list).toHaveBeenLastCalledWith({});
       expect(stdoutJson()).toMatchObject({ data: [], nextCursor: null, has_more: false });
-      expect(await runCli('sec', 'filings', '--cik', '0001045810', '--cursor', CURSOR)).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--cik', '0001045810', '--cursor', CURSOR)).toBe(0);
       expect(sec().filings.list).toHaveBeenLastCalledWith({ cik: '0001045810', cursor: CURSOR });
-      expect(await runCli('sec', 'filings', '--market', 'xyz:NVDA')).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--market', 'xyz:NVDA')).toBe(0);
       expect(sec().filings.list).toHaveBeenLastCalledWith({ market: 'xyz:NVDA' });
     });
 
@@ -197,10 +199,10 @@ describe('oxa sec', () => {
       // One bounded window of the company's history held no filing; the cursor continues further back.
       const edge = '1668988800000_0000000000-00-000000';
       sec().filings.list.mockResolvedValue(sdkPage([], { has_more: true, next_cursor: edge }));
-      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--cursor', CURSOR)).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--ticker', 'NVDA', '--cursor', CURSOR)).toBe(0);
       expect(sec().filings.list).toHaveBeenLastCalledWith({ ticker: 'NVDA', cursor: CURSOR });
       expect(stdoutJson()).toEqual({ data: [], nextCursor: edge, has_more: true });
-      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--cursor', CURSOR, '--format', 'pretty')).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--ticker', 'NVDA', '--cursor', CURSOR, '--format', 'pretty')).toBe(0);
       const text = stdoutText();
       expect(text).toContain('No filings on this page; more of the window follows.');
       expect(text).toContain(`rerun with --cursor ${edge}`);
@@ -210,13 +212,13 @@ describe('oxa sec', () => {
       sec().filings.list.mockRejectedValue(
         apiError(400, 'historical_range_exceeded', 'Maximum range is 1460 days per request. Requested range is 17152 days.'),
       );
-      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--start', '1980-01-02T05:00:00Z')).toBe(3);
+      expect(await runCli('sec', 'filings', 'list', '--ticker', 'NVDA', '--start', '1980-01-02T05:00:00Z')).toBe(3);
       expect((lastError() as unknown as Record<string, unknown>).error_code).toBe('historical_range_exceeded');
     });
 
     it('prints the filings and the next-page hint in pretty output', async () => {
       sec().filings.list.mockResolvedValue(sdkPage([EARNINGS_8K], { has_more: true, next_cursor: CURSOR }));
-      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--format', 'pretty')).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--ticker', 'NVDA', '--format', 'pretty')).toBe(0);
       const text = stdoutText();
       expect(text).toContain('SEC Filings, 1 filings');
       expect(text).toContain(ACCEPTED);
@@ -229,7 +231,7 @@ describe('oxa sec', () => {
     it('writes the page to --out and prints a summary', async () => {
       const out = join(dir, 'filings.json');
       sec().filings.list.mockResolvedValue(sdkPage([EARNINGS_8K], { has_more: false }));
-      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--out', out)).toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--ticker', 'NVDA', '--out', out)).toBe(0);
       expect(JSON.parse(readFileSync(out, 'utf8')).data).toHaveLength(1);
       expect(stdoutJson()).toEqual({ written_to: out, records: 1, ticker: 'NVDA', has_more: false, nextCursor: null });
     });
@@ -244,7 +246,7 @@ describe('oxa sec', () => {
       [['--limit', '201'], '--limit must be a whole number from 1 to 200 (got 201)'],
       [['--start', ACCEPTED, '--end', '2026-11-01T00:00:00Z'], '--start must not be after --end'],
     ])('refuses %j before any request', async (args, message) => {
-      expect(await runCli('sec', 'filings', ...args)).toBe(2);
+      expect(await runCli('sec', 'filings', 'list', ...args)).toBe(2);
       expect(lastError()).toEqual({ error: message, code: 2, type: 'validation' });
       expect(sec().filings.list).not.toHaveBeenCalled();
     });
@@ -253,7 +255,7 @@ describe('oxa sec', () => {
       sec().filings.list.mockRejectedValue(
         apiError(404, 'not_found', 'xyz:CL is not a company that files with the SEC.', { param: 'market' }),
       );
-      expect(await runCli('sec', 'filings', '--market', 'xyz:CL')).not.toBe(0);
+      expect(await runCli('sec', 'filings', 'list', '--market', 'xyz:CL')).not.toBe(0);
       expect(lastError().error).toContain('xyz:CL is not a company that files with the SEC.');
     });
 
@@ -265,43 +267,53 @@ describe('oxa sec', () => {
           upgradeUrl: 'https://www.0xarchive.io/pricing',
         }),
       );
-      expect(await runCli('sec', 'filings')).not.toBe(0);
+      expect(await runCli('sec', 'filings', 'list')).not.toBe(0);
       const error = lastError() as unknown as Record<string, unknown>;
       expect(error.error).toContain('Build, Pro, Scale and Enterprise');
       expect(error.required_plans).toEqual(['build', 'pro', 'scale', 'enterprise']);
     });
   });
 
-  describe('filing <accession>', () => {
+  describe('filings get <accession>', () => {
     it('gets one filing as JSON', async () => {
       sec().filings.get.mockResolvedValue(camel(EARNINGS_8K));
-      expect(await runCli('sec', 'filing', ACCESSION)).toBe(0);
+      expect(await runCli('sec', 'filings', 'get', ACCESSION)).toBe(0);
       expect(sec().filings.get).toHaveBeenCalledWith(ACCESSION);
-      expect(stdoutJson()).toMatchObject({ form: '8-K', primaryDocument: 'nvda-20261117.htm', isInlineXbrl: true });
+      expect(stdoutJson()).toMatchObject({ form: '8-K', primaryDocument: 'nvda-20261117.htm', isInlineXbrl: true, observedAt: null, observedAtMs: null });
     });
 
     it('prints its filers, items and links in pretty output', async () => {
       sec().filings.get.mockResolvedValue(camel(EARNINGS_8K));
-      expect(await runCli('sec', 'filing', ACCESSION, '--format', 'pretty')).toBe(0);
+      expect(await runCli('sec', 'filings', 'get', ACCESSION, '--format', 'pretty')).toBe(0);
       const text = stdoutText();
       expect(text).toContain(`8-K ${ACCESSION}`);
       expect(text).toContain('NVIDIA CORP (CIK 1045810)');
       expect(text).toContain('Results of Operations and Financial Condition');
       expect(text).toContain(`${FOLDER}/nvda-20261117.htm`);
+      // observed_at is null for a filing loaded from SEC's archive: never "null" or a 1970 time.
+      expect(text).toContain("Observed: not recorded (loaded from SEC's archive)");
+      expect(text).not.toContain('1970');
+    });
+
+    it('prints the time 0xArchive first held a filing the live poll caught', async () => {
+      const observed = '2026-12-19T21:31:02.000Z';
+      sec().filings.get.mockResolvedValue(camel({ ...EARNINGS_8K, observed_at: observed, observed_at_ms: Date.parse(observed) }));
+      expect(await runCli('sec', 'filings', 'get', ACCESSION, '--format', 'pretty')).toBe(0);
+      expect(stdoutText()).toContain(`Observed: ${observed}`);
     });
 
     it('refuses what is not an accession number before any request', async () => {
-      expect(await runCli('sec', 'filing', '1045810')).toBe(2);
+      expect(await runCli('sec', 'filings', 'get', '1045810')).toBe(2);
       expect(lastError().error).toBe('An accession number is required, such as 0001045810-26-000088 (got "1045810").');
       expect(sec().filings.get).not.toHaveBeenCalled();
     });
   });
 
-  describe('facts', () => {
+  describe('facts history', () => {
     it('sends the concept, window and --as-of as Unix ms, and keeps meta.asOf', async () => {
       sec().facts.history.mockResolvedValue(sdkPage([FIRST_REPORT], { as_of: '2016-11-22T21:00:00.000Z' }));
       const code = await runCli(
-        'sec', 'facts', '--ticker', 'NVDA', '--concept', 'us-gaap:NetIncomeLoss', '--unit', 'USD',
+        'sec', 'facts', 'history', '--ticker', 'NVDA', '--concept', 'us-gaap:NetIncomeLoss', '--unit', 'USD',
         '--start', '2016-04-01', '--end', '2016-05-31', '--as-of', '2016-11-22T21:00:00Z',
       );
       expect(code).toBe(0);
@@ -322,7 +334,7 @@ describe('oxa sec', () => {
       // The same quarter as NVIDIA's Q3 10-Q reported it (a retrospective accounting change).
       const revised = { ...FIRST_REPORT, value: 208000000, accession: '0001045810-16-000353', fp: 'Q3', reports: 2 };
       sec().facts.history.mockResolvedValue(sdkPage([revised]));
-      expect(await runCli('sec', 'facts', '--cik', '1045810', '--concept', 'NetIncomeLoss', '--format', 'pretty')).toBe(0);
+      expect(await runCli('sec', 'facts', 'history', '--cik', '1045810', '--concept', 'NetIncomeLoss', '--format', 'pretty')).toBe(0);
       const text = stdoutText();
       expect(text).toContain('NetIncomeLoss (1045810), 1 periods');
       expect(text).toContain('As of: now');
@@ -335,30 +347,30 @@ describe('oxa sec', () => {
       [['--ticker', 'NVDA'], '--concept is required: an XBRL concept such as NetIncomeLoss or us-gaap:Revenues.'],
       [['--cik', '1045810', '--ticker', 'NVDA', '--concept', 'NetIncomeLoss'], 'Pass one of --cik, --ticker, not --cik and --ticker.'],
     ])('refuses %j before any request', async (args, message) => {
-      expect(await runCli('sec', 'facts', ...args)).toBe(2);
+      expect(await runCli('sec', 'facts', 'history', ...args)).toBe(2);
       expect(lastError()).toEqual({ error: message, code: 2, type: 'validation' });
       expect(sec().facts.history).not.toHaveBeenCalled();
     });
 
     it('has no --market', async () => {
-      expect(await runCli('sec', 'facts', '--market', 'xyz:NVDA', '--concept', 'NetIncomeLoss')).not.toBe(0);
+      expect(await runCli('sec', 'facts', 'history', '--market', 'xyz:NVDA', '--concept', 'NetIncomeLoss')).not.toBe(0);
       expect(sec().facts.history).not.toHaveBeenCalled();
     });
   });
 
-  describe('companies [query]', () => {
+  describe('companies list [query]', () => {
     it('sends the query and limit', async () => {
       sec().companies.list.mockResolvedValue(camel([NVIDIA]));
-      expect(await runCli('sec', 'companies', 'nvidia', '--limit', '5')).toBe(0);
+      expect(await runCli('sec', 'companies', 'list', 'nvidia', '--limit', '5')).toBe(0);
       expect(sec().companies.list).toHaveBeenCalledWith({ q: 'nvidia', limit: 5 });
       expect(stdoutJson()[0]).toMatchObject({ cik: 1045810, sicDescription: 'Semiconductors & Related Devices' });
     });
 
     it('takes the query as --q, and nothing for the companies with a market', async () => {
       sec().companies.list.mockResolvedValue(camel([NVIDIA]));
-      expect(await runCli('sec', 'companies', '--q', 'NVDA')).toBe(0);
+      expect(await runCli('sec', 'companies', 'list', '--q', 'NVDA')).toBe(0);
       expect(sec().companies.list).toHaveBeenLastCalledWith({ q: 'NVDA' });
-      expect(await runCli('sec', 'companies', '--format', 'pretty')).toBe(0);
+      expect(await runCli('sec', 'companies', 'list', '--format', 'pretty')).toBe(0);
       expect(sec().companies.list).toHaveBeenLastCalledWith({});
       const text = stdoutText();
       expect(text).toContain('SEC Companies with a Hyperliquid market, 1');
@@ -369,14 +381,14 @@ describe('oxa sec', () => {
       [['NVDA', '--q', 'AAPL'], 'Pass the search once: as the argument or as --q, not both.'],
       [['--limit', '101'], '--limit must be a whole number from 1 to 100 (got 101)'],
     ])('refuses %j before any request', async (args, message) => {
-      expect(await runCli('sec', 'companies', ...args)).toBe(2);
+      expect(await runCli('sec', 'companies', 'list', ...args)).toBe(2);
       expect(lastError().error).toBe(message);
       expect(sec().companies.list).not.toHaveBeenCalled();
     });
   });
 
   describe('an SDK install without client.sec', () => {
-    it.each([[['sec', 'filings']], [['sec', 'filing', ACCESSION]], [['sec', 'facts', '--ticker', 'NVDA', '--concept', 'Revenues']], [['sec', 'companies']]])(
+    it.each([[['sec', 'filings', 'list']], [['sec', 'filings', 'get', ACCESSION]], [['sec', 'facts', 'history', '--ticker', 'NVDA', '--concept', 'Revenues']], [['sec', 'companies', 'list']]])(
       'names the SDK floor for %j',
       async (args) => {
         sdk.state.client.sec = undefined;
@@ -387,7 +399,7 @@ describe('oxa sec', () => {
 
     it('names the SDK floor when an SEC method is missing', async () => {
       delete sdk.state.client.sec!.facts.history;
-      expect(await runCli('sec', 'companies')).toBe(5);
+      expect(await runCli('sec', 'companies', 'list')).toBe(5);
       expect(lastError().error).toContain('requires @0xarchive/sdk 1.23.0 or newer');
     });
   });
@@ -438,7 +450,7 @@ const textPage = (text: string, offset: number, length: number) => ({
   url: `${FOLDER}/q3fy27pr.htm`,
 });
 
-describe('oxa sec documents and document', () => {
+describe('oxa sec documents list and get', () => {
   let dir: string;
 
   beforeEach(() => {
@@ -458,7 +470,7 @@ describe('oxa sec documents and document', () => {
 
   it('documents lists the filing\'s documents as JSON', async () => {
     filings().documents.mockResolvedValue(sdkPage(DOCUMENTS));
-    expect(await runCli('sec', 'documents', ACCESSION)).toBe(0);
+    expect(await runCli('sec', 'documents', 'list', ACCESSION)).toBe(0);
     expect(filings().documents).toHaveBeenCalledWith(ACCESSION);
     const out = stdoutJson();
     expect(out.data.map((d: any) => [d.seq, d.textAvailable, d.textOmitted])).toEqual([
@@ -472,7 +484,7 @@ describe('oxa sec documents and document', () => {
 
   it('documents prints which documents have text in pretty output', async () => {
     filings().documents.mockResolvedValue(sdkPage(DOCUMENTS));
-    expect(await runCli('sec', 'documents', ACCESSION, '--format', 'pretty')).toBe(0);
+    expect(await runCli('sec', 'documents', 'list', ACCESSION, '--format', 'pretty')).toBe(0);
     const text = stdoutText();
     expect(text).toContain(`Documents of ${ACCESSION}, 4 documents`);
     expect(text).toContain('q3fy27pr.htm');
@@ -484,13 +496,13 @@ describe('oxa sec documents and document', () => {
   it('documents keeps the notice of a filing whose text is not held', async () => {
     const notice = 'The text of this filing is not held. Filing text is being loaded from SEC\'s daily feed archive (1995-09-15 onward); coverage grows daily until complete.';
     filings().documents.mockResolvedValue(sdkPage([], { notice, coverage_from: '2026-12-04T05:00:00.000Z' }));
-    expect(await runCli('sec', 'documents', '0000002488-90-000001')).toBe(0);
+    expect(await runCli('sec', 'documents', 'list', '0000002488-90-000001')).toBe(0);
     expect(stdoutJson().meta).toEqual({ notice, coverageFrom: '2026-12-04T05:00:00.000Z' });
   });
 
   it('document sends --as, --limit and --cursor and prints the page envelope', async () => {
     filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 1000), { has_more: true, next_cursor: 'c1000' }));
-    expect(await runCli('sec', 'document', ACCESSION, '2', '--as', 'original', '--limit', '1000', '--cursor', 'c0')).toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '2', '--as', 'original', '--limit', '1000', '--cursor', 'c0')).toBe(0);
     expect(filings().document).toHaveBeenCalledWith(ACCESSION, 2, { format: 'original', limit: 1000, cursor: 'c0' });
     const out = stdoutJson();
     expect(out.data).toMatchObject({ seq: 2, textLength: 25330, offset: 0, length: 1000 });
@@ -500,7 +512,7 @@ describe('oxa sec documents and document', () => {
 
   it('document prints the text and the next-page hint in pretty output', async () => {
     filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 1000), { has_more: true, next_cursor: 'c1000' }));
-    expect(await runCli('sec', 'document', ACCESSION, '2', '--format', 'pretty')).toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '2', '--format', 'pretty')).toBe(0);
     expect(filings().document).toHaveBeenCalledWith(ACCESSION, 2, {});
     const text = stdoutText();
     expect(text).toContain('EX-99.1 q3fy27pr.htm (document 2 of');
@@ -515,7 +527,7 @@ describe('oxa sec documents and document', () => {
     filings()
       .document.mockResolvedValueOnce(sdkPage(textPage(a, 0, a.length), { has_more: true, next_cursor: `c${a.length}` }))
       .mockResolvedValueOnce(sdkPage(textPage(b, a.length, b.length), { has_more: false }));
-    expect(await runCli('sec', 'document', ACCESSION, '2', '--all', '--limit', '1000')).toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '2', '--all', '--limit', '1000')).toBe(0);
     expect(filings().document).toHaveBeenNthCalledWith(1, ACCESSION, 2, { limit: 1000 });
     expect(filings().document).toHaveBeenNthCalledWith(2, ACCESSION, 2, { limit: 1000, cursor: `c${a.length}` });
     expect(stdoutText()).toBe(`${PRESS_RELEASE_START}\n`);
@@ -524,7 +536,7 @@ describe('oxa sec documents and document', () => {
   it('document --all --out writes the text to the file and a JSON summary', async () => {
     const out = join(dir, 'press-release.txt');
     filings().document.mockResolvedValue(sdkPage(textPage(PRESS_RELEASE_START, 0, 160), { has_more: false }));
-    expect(await runCli('sec', 'document', ACCESSION, '2', '--all', '--out', out)).toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '2', '--all', '--out', out)).toBe(0);
     expect(readFileSync(out, 'utf8')).toBe(PRESS_RELEASE_START);
     expect(stdoutJson()).toEqual({
       written_to: out,
@@ -539,25 +551,25 @@ describe('oxa sec documents and document', () => {
 
   it('document --all stops when a page repeats its cursor', async () => {
     filings().document.mockResolvedValue(sdkPage(textPage('x', 0, 1), { has_more: true, next_cursor: 'c1' }));
-    expect(await runCli('sec', 'document', ACCESSION, '2', '--all')).not.toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '2', '--all')).not.toBe(0);
     expect(lastError().error).toContain('cursor it was sent');
   });
 
   it('a document without text comes back as the API error naming SEC\'s copy', async () => {
     const message = `Document 8 of filing ${ACCESSION} has no text held (attachment: an image, PDF, spreadsheet or archive). SEC's copy: ${FOLDER}/nvdalogoa19.jpg`;
     filings().document.mockRejectedValue(apiError(404, 'not_found', message));
-    expect(await runCli('sec', 'document', ACCESSION, '8')).not.toBe(0);
+    expect(await runCli('sec', 'documents', 'get', ACCESSION, '8')).not.toBe(0);
     expect(lastError().error).toContain(`${FOLDER}/nvdalogoa19.jpg`);
   });
 
   it.each([
-    [['sec', 'document', ACCESSION, '0'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "0").'],
-    [['sec', 'document', ACCESSION, 'x'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "x").'],
-    [['sec', 'document', 'nvda', '2'], 'An accession number is required, such as 0001045810-26-000088 (got "nvda").'],
-    [['sec', 'document', ACCESSION, '2', '--as', 'html'], 'Invalid --as "html". Must be text or original.'],
-    [['sec', 'document', ACCESSION, '2', '--limit', '999'], '--limit must be a whole number from 1000 to 1000000 (got 999)'],
-    [['sec', 'document', ACCESSION, '2', '--all', '--cursor', 'c1000'], '--all reads every page from the start; leave out --cursor.'],
-    [['sec', 'documents', '1045810'], 'An accession number is required, such as 0001045810-26-000088 (got "1045810").'],
+    [['sec', 'documents', 'get', ACCESSION, '0'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents list <accession>" (got "0").'],
+    [['sec', 'documents', 'get', ACCESSION, 'x'], 'A document sequence number is required (1, 2, ...), from "oxa sec documents list <accession>" (got "x").'],
+    [['sec', 'documents', 'get', 'nvda', '2'], 'An accession number is required, such as 0001045810-26-000088 (got "nvda").'],
+    [['sec', 'documents', 'get', ACCESSION, '2', '--as', 'html'], 'Invalid --as "html". Must be text or original.'],
+    [['sec', 'documents', 'get', ACCESSION, '2', '--limit', '999'], '--limit must be a whole number from 1000 to 1000000 (got 999)'],
+    [['sec', 'documents', 'get', ACCESSION, '2', '--all', '--cursor', 'c1000'], '--all reads every page from the start; leave out --cursor.'],
+    [['sec', 'documents', 'list', '1045810'], 'An accession number is required, such as 0001045810-26-000088 (got "1045810").'],
   ])('refuses %j before any request', async (args, message) => {
     expect(await runCli(...args)).toBe(2);
     expect(lastError()).toEqual({ error: message, code: 2, type: 'validation' });
@@ -567,12 +579,12 @@ describe('oxa sec documents and document', () => {
 
   it('names the SDK floor on an SDK without the filing text', async () => {
     delete filings().documents;
-    expect(await runCli('sec', 'documents', ACCESSION)).toBe(5);
+    expect(await runCli('sec', 'documents', 'list', ACCESSION)).toBe(5);
     expect(lastError().error).toBe('Support for SEC filing text requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.');
   });
 });
 
-describe('oxa hip3 filings', () => {
+describe('oxa hip3 filings list', () => {
   let dir: string;
 
   beforeEach(() => {
@@ -598,7 +610,7 @@ describe('oxa hip3 filings', () => {
         has_more: false,
       }),
     );
-    const code = await runCli('hip3', 'filings', '--symbol', 'xyz:NVDA', '--form', '8-K', '--items', '2.02,9.01', '--start', '2026-02-16T16:57:00Z', '--limit', '10');
+    const code = await runCli('hip3', 'filings', 'list', '--symbol', 'xyz:NVDA', '--form', '8-K', '--items', '2.02,9.01', '--start', '2026-02-16T16:57:00Z', '--limit', '10');
     expect(code).toBe(0);
     expect(list()).toHaveBeenCalledWith({
       symbol: 'xyz:NVDA',
@@ -630,7 +642,7 @@ describe('oxa hip3 filings', () => {
         { has_more: true, next_cursor: CURSOR },
       ),
     );
-    expect(await runCli('hip3', 'filings', '--format', 'pretty')).toBe(0);
+    expect(await runCli('hip3', 'filings', 'list', '--format', 'pretty')).toBe(0);
     const text = stdoutText();
     expect(text).toContain('HIP-3 Filings, 1 filings');
     expect(text).toContain('cash:NVDA');
@@ -644,7 +656,7 @@ describe('oxa hip3 filings', () => {
 
   it('keeps the cursor of an empty page while has_more is true', async () => {
     list().mockResolvedValue(sdkPage([], { has_more: true, next_cursor: '1771261020000_0000000000-00-000000' }));
-    expect(await runCli('hip3', 'filings', '--symbol', 'xyz:NVDA', '--cursor', CURSOR)).toBe(0);
+    expect(await runCli('hip3', 'filings', 'list', '--symbol', 'xyz:NVDA', '--cursor', CURSOR)).toBe(0);
     expect(list()).toHaveBeenCalledWith({ symbol: 'xyz:NVDA', cursor: CURSOR });
     expect(stdoutJson()).toMatchObject({ data: [], nextCursor: '1771261020000_0000000000-00-000000', has_more: true });
   });
@@ -652,19 +664,19 @@ describe('oxa hip3 filings', () => {
   it('shows the coverage notice for a start before the first HIP-3 order book', async () => {
     const notice = 'HIP-3 filings start with the HIP-3 order books; earlier filings of these companies are at /v1/sec/filings.';
     list().mockResolvedValue(sdkPage([], { has_more: false, coverage_from: '2026-02-16T16:57:00.000Z', notice }));
-    expect(await runCli('hip3', 'filings', '--start', '2026-01-01', '--end', '2026-02-01')).toBe(0);
+    expect(await runCli('hip3', 'filings', 'list', '--start', '2026-01-01', '--end', '2026-02-01')).toBe(0);
     expect(stdoutJson().meta).toEqual({ notice, coverageFrom: '2026-02-16T16:57:00.000Z' });
   });
 
   it('refuses a bad item code and limit before any request', async () => {
-    expect(await runCli('hip3', 'filings', '--items', '202')).toBe(2);
-    expect(await runCli('hip3', 'filings', '--limit', '0')).toBe(2);
+    expect(await runCli('hip3', 'filings', 'list', '--items', '202')).toBe(2);
+    expect(await runCli('hip3', 'filings', 'list', '--limit', '0')).toBe(2);
     expect(list()).not.toHaveBeenCalled();
   });
 
   it('names the SDK floor on an SDK without HIP-3 filings', async () => {
     sdk.state.client.hip3Filings = undefined;
-    expect(await runCli('hip3', 'filings')).toBe(5);
+    expect(await runCli('hip3', 'filings', 'list')).toBe(5);
     expect(lastError().error).toBe('Support for HIP-3 filings requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.');
   });
 });

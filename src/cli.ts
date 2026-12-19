@@ -717,7 +717,11 @@ sports
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(sportsHistoryCommand);
 
-// ── oxa sec filings / filing / facts / companies ────────────────────────
+// ── oxa sec filings / documents / facts / companies ─────────────────────
+// `oxa sec <datatype> <verb>`, as `oxa hip4 outcomes list|get` and
+// `oxa spot pairs list|get`: SEC belongs to no venue, so it takes no
+// --exchange. The verbs are the SDK's (sec.filings.list/get,
+// sec.filings.documents/document, sec.facts.history, sec.companies.list).
 
 const sec = program
   .command('sec')
@@ -728,8 +732,12 @@ const sec = program
 const SEC_FORM_DESC = 'Form types as SEC writes them, comma-separated (e.g. 8-K,10-Q), up to 20';
 const SEC_ITEMS_DESC = 'Form 8-K item codes, comma-separated (e.g. 2.02 for results), up to 20: filings carrying any of them';
 
-sec
+const secFilings = sec
   .command('filings')
+  .description('SEC EDGAR filings: list them, newest first by acceptance time, or get one by accession number');
+
+secFilings
+  .command('list')
   .description(
     'List filings, newest first by acceptance time, one per filing with all its filers. Without a company, the last 30 days by default. 1 credit per page',
   )
@@ -750,15 +758,19 @@ sec
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secFilingsCommand);
 
-sec
-  .command('filing <accession>')
+secFilings
+  .command('get <accession>')
   .description('Get one filing by accession number (e.g. 0001045810-26-000088), with all its filers, its 8-K items and the sec.gov links. 1 credit')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secFilingCommand);
 
-sec
-  .command('documents <accession>')
+const secDocuments = sec
+  .command('documents')
+  .description("The documents of an SEC filing: list them, or get one document's text");
+
+secDocuments
+  .command('list <accession>')
   .description(
     "List a filing's documents by sequence (1 is the filing itself): type, file, description, whether its text is held and its length, and SEC's own copy. 1 credit",
   )
@@ -767,10 +779,10 @@ sec
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secDocumentsCommand);
 
-sec
-  .command('document <accession> <seq>')
+secDocuments
+  .command('get <accession> <seq>')
   .description(
-    'Read a document of a filing: its text with the markup taken out, or as filed with --as original. Up to 1,000,000 characters per page; --all reads every page and writes the text itself. 1 credit per page',
+    'Get the text of one document of a filing: the markup taken out, or as filed with --as original. Up to 1,000,000 characters per page; --all reads every page and writes the text itself. 1 credit per page',
   )
   .option('--as <form>', 'text (the markup taken out, the default) or original (the document as filed: HTML, XML or plain text)')
   .option('--limit <n>', 'Characters per page, 1000 to 1000000 (default 1000000)')
@@ -781,8 +793,12 @@ sec
   .option('--format <format>', 'Output format for one page: json or pretty', 'json')
   .action(secDocumentCommand);
 
-sec
+const secFacts = sec
   .command('facts')
+  .description("A company's reported XBRL values, one per period, as known at any past time");
+
+secFacts
+  .command('history')
   .description(
     "Get a company's reported values of one XBRL concept, one per period. With --as-of, only filings accepted by then: the first-reported value before a later filing restates or revises it, the new value after. 1 credit",
   )
@@ -798,8 +814,12 @@ sec
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secFactsCommand);
 
-sec
-  .command('companies [query]')
+const secCompanies = sec
+  .command('companies')
+  .description('Companies that file with the SEC, with their tickers, exchanges and Hyperliquid markets');
+
+secCompanies
+  .command('list [query]')
   .description(
     'Find companies by CIK, ticker or part of the name, with their tickers, exchanges and Hyperliquid markets. Without a query, the companies with a Hyperliquid market. 1 credit',
   )
@@ -1535,8 +1555,12 @@ hip3Oracle
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(hip3OracleDiscoveryBounds);
 
-hip3
+const hip3Filings = hip3
   .command('filings')
+  .description('SEC filings of companies with a HIP-3 market, with what each perp did after them');
+
+hip3Filings
+  .command('list')
   .description(
     'List SEC filings of companies with a HIP-3 market, each market with what the perp did after: the mid at acceptance and at +5m, +1h, +24h and the next 09:30 ET open. From 2026-02-16 16:57 UTC. Source: SEC EDGAR. Build and above, 1 credit per page',
   )

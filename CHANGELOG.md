@@ -4,8 +4,8 @@
 
 ### Added
 
-- `oxa sec documents <accession>`: every document of a filing by sequence, with its type, file name, description, whether its text is held (`textAvailable`; `textOmitted` says why not: `attachment`, `xbrl`, `data` or `empty`), its length in characters and SEC's own copy. A filing whose text is not held yet is an empty list with `meta.notice`, kept in JSON output. Filing text is being loaded from SEC's daily feed archive (1995-09-15 onward), and coverage grows daily until complete: the oldest day held is `availableFrom` in `oxa capabilities --datatype sec_documents`.
-- `oxa sec document <accession> <seq>`: a document's text with the markup taken out, or as filed with `--as original`, up to `--limit` characters a page (1,000 to 1,000,000, default 1,000,000), paged with `--cursor`. `--all` reads every page and writes the text itself to stdout, or to `--out` with a JSON summary. The text's form is `--as`, not `--format`, which keeps choosing the output (`json` or `pretty`).
+- `oxa sec documents list <accession>`: every document of a filing by sequence, with its type, file name, description, whether its text is held (`textAvailable`; `textOmitted` says why not: `attachment`, `xbrl`, `data` or `empty`), its length in characters and SEC's own copy. A filing whose text is not held yet is an empty list with `meta.notice`, kept in JSON output. Filing text is being loaded from SEC's daily feed archive (1995-09-15 onward), and coverage grows daily until complete: the oldest day held is `availableFrom` in `oxa capabilities --datatype sec_documents`.
+- `oxa sec documents get <accession> <seq>`: a document's text with the markup taken out, or as filed with `--as original`, up to `--limit` characters a page (1,000 to 1,000,000, default 1,000,000), paged with `--cursor`. `--all` reads every page and writes the text itself to stdout, or to `--out` with a JSON summary. The text's form is `--as`, not `--format`, which keeps choosing the output (`json` or `pretty`).
 - Document sequence numbers, `--as`, `--limit` and `--all` with `--cursor` exit with code 2 before any request.
 
 ### Changed
@@ -17,11 +17,11 @@
 ### Added
 
 - `oxa sec`: SEC EDGAR filings and financial facts. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans, 1 credit per call.
-  - `oxa sec filings --cik|--ticker|--market --form --items --start --end --limit --cursor`: filings newest first by acceptance time, one per filing with all its filers, its 8-K items and the sec.gov links, with `acceptedAt` (UTC, to the second; most filings accepted before 2002-04-29 carry SEC's placeholder, midnight Eastern) and `observedAt` (equal to `acceptedAt` for filings loaded from SEC's archive, everything accepted before 2026-12-18 22:30 UTC; when 0xArchive first held the filing for those the live poll catches).
-  - `oxa sec filing <accession>`: one filing.
-  - `oxa sec facts --cik|--ticker --concept --unit --start --end --as-of`: one reported XBRL value per period, as known at `--as-of`: the first-reported value before a later filing restates or revises it, the new value after, with `firstValue`, `firstAccession` and `reports`. JSON output keeps `meta.asOf`.
-  - `oxa sec companies [query]` (or `--q`): companies by CIK, ticker or name with their Hyperliquid markets; without a query, the companies that have one.
-- `oxa hip3 filings --symbol --form --items --start --end --limit --cursor`: filings of companies with a HIP-3 market from 2026-02-16 16:57 UTC, each market with what the perp did after: the mid at acceptance and at `5m`, `1h`, `24h` and the next 09:30 ET open (`nextOpen`), with `movePct`; null, never 0, where the book had no mid within 15 minutes. JSON output keeps `meta.coverageFrom` and `meta.notice`.
+  - `oxa sec filings list --cik|--ticker|--market --form --items --start --end --limit --cursor`: filings newest first by acceptance time, one per filing with all its filers, its 8-K items and the sec.gov links, with `acceptedAt` (UTC, to the second; most filings accepted before 2002-04-29 carry SEC's placeholder, midnight Eastern) and `observedAt` (when 0xArchive first held the filing; null for filings loaded from SEC's archive, where that time was not recorded, and shown as not recorded in pretty output).
+  - `oxa sec filings get <accession>`: one filing.
+  - `oxa sec facts history --cik|--ticker --concept --unit --start --end --as-of`: one reported XBRL value per period, as known at `--as-of`: the first-reported value before a later filing restates or revises it, the new value after, with `firstValue`, `firstAccession` and `reports`. JSON output keeps `meta.asOf`.
+  - `oxa sec companies list [query]` (or `--q`): companies by CIK, ticker or name with their Hyperliquid markets; without a query, the companies that have one.
+- `oxa hip3 filings list --symbol --form --items --start --end --limit --cursor`: filings of companies with a HIP-3 market from 2026-02-16 16:57 UTC, each market with what the perp did after: the mid at acceptance and at `5m`, `1h`, `24h` and the next 09:30 ET open (`nextOpen`), with `movePct`; null, never 0, where the book had no mid within 15 minutes. JSON output keeps `meta.coverageFrom` and `meta.notice`.
 - One company flag at a time, CIKs, Form 8-K item codes, accession numbers, `--form`/`--items` (up to 20 values) and page sizes exit with code 2 before any request.
 
 ### Changed
