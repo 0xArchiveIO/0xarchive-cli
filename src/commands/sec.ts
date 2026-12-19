@@ -545,7 +545,7 @@ export async function hip3FilingsCommand(options: Hip3FilingsOptions): Promise<v
       const shown = table.slice(0, 30);
       prettyTable(['Accepted (UTC)', 'Form', 'Items', 'Market', 'Reaction', 'Mid at', '5m', '1h', '24h', 'Next Open', 'Accession'], shown);
       printMore(shown.length, table.length, page);
-      prettyDim('Moves are from the mid at acceptance; null where the book had no mid within 15 minutes. Source: SEC EDGAR.');
+      prettyDim('Moves are from the mid at acceptance; null where the book had no mid within 15 minutes. For information only; not investment advice. Source: SEC EDGAR.');
     });
     process.exit(EXIT.SUCCESS);
   } catch (error) {

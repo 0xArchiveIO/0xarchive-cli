@@ -1549,7 +1549,7 @@ hip3
   )
   .option('--end <time>', 'Latest acceptance time (ISO 8601 or Unix ms); defaults to now')
   .option('--limit <n>', 'Filings per page, 1 to 200 (default 50)')
-  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window); page until has_more is false, a page can be short or empty')
   .option('--out <path>', 'Write JSON output to file')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')

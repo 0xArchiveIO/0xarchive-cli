@@ -208,7 +208,7 @@ describe('oxa sec', () => {
 
     it('an explicit --start beyond the per-request range comes back as historical_range_exceeded (exit code 3)', async () => {
       sec().filings.list.mockRejectedValue(
-        apiError(400, 'historical_range_exceeded', 'Maximum range is 1460 days per request. Requested range is 17152 days.', { param: 'start' }),
+        apiError(400, 'historical_range_exceeded', 'Maximum range is 1460 days per request. Requested range is 17152 days.'),
       );
       expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--start', '1980-01-02T05:00:00Z')).toBe(3);
       expect((lastError() as unknown as Record<string, unknown>).error_code).toBe('historical_range_exceeded');
@@ -482,10 +482,10 @@ describe('oxa sec documents and document', () => {
   });
 
   it('documents keeps the notice of a filing whose text is not held', async () => {
-    const notice = 'The text of this filing is not held.';
-    filings().documents.mockResolvedValue(sdkPage([], { notice, coverage_from: '1992-07-28T04:00:00.000Z' }));
+    const notice = 'The text of this filing is not held. Filing text is being loaded from SEC\'s daily feed archive (1995-09-15 onward); coverage grows daily until complete.';
+    filings().documents.mockResolvedValue(sdkPage([], { notice, coverage_from: '2026-12-04T05:00:00.000Z' }));
     expect(await runCli('sec', 'documents', '0000002488-90-000001')).toBe(0);
-    expect(stdoutJson().meta).toEqual({ notice, coverageFrom: '1992-07-28T04:00:00.000Z' });
+    expect(stdoutJson().meta).toEqual({ notice, coverageFrom: '2026-12-04T05:00:00.000Z' });
   });
 
   it('document sends --as, --limit and --cursor and prints the page envelope', async () => {
@@ -638,6 +638,7 @@ describe('oxa hip3 filings', () => {
     expect(text).toContain('measuring');
     expect(text).toContain('-0.98%');
     expect(text).toContain('null');
+    expect(text).toContain('For information only; not investment advice.');
     expect(text).toContain(`rerun with --cursor ${CURSOR}`);
   });
 
