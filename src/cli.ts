@@ -736,10 +736,13 @@ sec
   .option('--market <symbol>', 'A Hyperliquid market (e.g. xyz:NVDA, case-sensitive), resolved through the curated company map')
   .option('--form <forms>', SEC_FORM_DESC)
   .option('--items <codes>', SEC_ITEMS_DESC)
-  .option('--start <time>', 'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end, or the archive start with a company')
+  .option(
+    '--start <time>',
+    'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end; with a company and no --start, newest first, paged back to 1980-01-02 through nextCursor (one window of up to 1,460 days per page)',
+  )
   .option('--end <time>', 'Latest acceptance time (ISO 8601 or Unix ms); defaults to now')
   .option('--limit <n>', 'Filings per page, 1 to 200 (default 50)')
-  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window); page until has_more is false, a page can be short or empty')
   .option('--out <path>', 'Write JSON output to file')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
@@ -1514,7 +1517,10 @@ hip3
   .option('--symbol <symbol>', 'One HIP-3 market (e.g. xyz:NVDA, case-sensitive): its company\'s filings and this market\'s reaction only')
   .option('--form <forms>', SEC_FORM_DESC)
   .option('--items <codes>', SEC_ITEMS_DESC)
-  .option('--start <time>', 'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end, or the first HIP-3 order book with --symbol')
+  .option(
+    '--start <time>',
+    'Earliest acceptance time (ISO 8601 or Unix ms); default 30 days before --end; with --symbol and no --start, from the first HIP-3 order book (2026-02-16 16:57 UTC), paged back through nextCursor',
+  )
   .option('--end <time>', 'Latest acceptance time (ISO 8601 or Unix ms); defaults to now')
   .option('--limit <n>', 'Filings per page, 1 to 200 (default 50)')
   .option('--cursor <cursor>', 'Pagination cursor from previous response (same filters and window)')

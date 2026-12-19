@@ -193,6 +193,27 @@ describe('oxa sec', () => {
       expect(sec().filings.list).toHaveBeenLastCalledWith({ market: 'xyz:NVDA' });
     });
 
+    it('a company without --start sends no start and keeps paging through an empty page while has_more is true', async () => {
+      // One bounded window of the company's history held no filing; the cursor continues further back.
+      const edge = '1668988800000_0000000000-00-000000';
+      sec().filings.list.mockResolvedValue(sdkPage([], { has_more: true, next_cursor: edge }));
+      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--cursor', CURSOR)).toBe(0);
+      expect(sec().filings.list).toHaveBeenLastCalledWith({ ticker: 'NVDA', cursor: CURSOR });
+      expect(stdoutJson()).toEqual({ data: [], nextCursor: edge, has_more: true });
+      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--cursor', CURSOR, '--format', 'pretty')).toBe(0);
+      const text = stdoutText();
+      expect(text).toContain('No filings on this page; more of the window follows.');
+      expect(text).toContain(`rerun with --cursor ${edge}`);
+    });
+
+    it('an explicit --start beyond the per-request range comes back as historical_range_exceeded (exit code 3)', async () => {
+      sec().filings.list.mockRejectedValue(
+        apiError(400, 'historical_range_exceeded', 'Maximum range is 1460 days per request. Requested range is 17152 days.', { param: 'start' }),
+      );
+      expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--start', '1980-01-02T05:00:00Z')).toBe(3);
+      expect((lastError() as unknown as Record<string, unknown>).error_code).toBe('historical_range_exceeded');
+    });
+
     it('prints the filings and the next-page hint in pretty output', async () => {
       sec().filings.list.mockResolvedValue(sdkPage([EARNINGS_8K], { has_more: true, next_cursor: CURSOR }));
       expect(await runCli('sec', 'filings', '--ticker', 'NVDA', '--format', 'pretty')).toBe(0);
@@ -439,6 +460,13 @@ describe('oxa hip3 filings', () => {
     expect(text).toContain('-0.98%');
     expect(text).toContain('null');
     expect(text).toContain(`rerun with --cursor ${CURSOR}`);
+  });
+
+  it('keeps the cursor of an empty page while has_more is true', async () => {
+    list().mockResolvedValue(sdkPage([], { has_more: true, next_cursor: '1771261020000_0000000000-00-000000' }));
+    expect(await runCli('hip3', 'filings', '--symbol', 'xyz:NVDA', '--cursor', CURSOR)).toBe(0);
+    expect(list()).toHaveBeenCalledWith({ symbol: 'xyz:NVDA', cursor: CURSOR });
+    expect(stdoutJson()).toMatchObject({ data: [], nextCursor: '1771261020000_0000000000-00-000000', has_more: true });
   });
 
   it('shows the coverage notice for a start before the first HIP-3 order book', async () => {
