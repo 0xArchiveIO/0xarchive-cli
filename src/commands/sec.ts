@@ -1,17 +1,27 @@
 // `oxa sec ...` and `oxa hip3 filings`: SEC EDGAR data through the SDK's SEC
 // resources. Filings with the time EDGAR accepted each one, to the second,
-// one filing by accession number, a company's reported XBRL values as known
+// one filing by accession number, the documents of a filing and the text of
+// each, a company's reported XBRL values as known
 // at any past time, companies with their Hyperliquid markets, and the filings
 // of companies with a HIP-3 market with what each perp did after them.
 // Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans; 1 credit a call.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { resolveApiKey, createClient } from '../lib/client.js';
-import { validateFormat, prettyHeader, prettyField, prettyTable, prettyDim, EXIT, exitError } from '../lib/output.js';
+import { validateFormat, prettyHeader, prettyField, prettyTable, prettyDim, outputJson, EXIT, exitError } from '../lib/output.js';
 import { handleError } from '../lib/errors.js';
 import { parseTimestamp } from '../lib/time.js';
-import { parseIntInRange } from '../lib/params.js';
-import { getHip3FilingsResource, getSecResource, type Hip3FilingsResource, type SecResource } from '../lib/sdk.js';
-import { cell, emitDocument, emitPage, field, pickMeta, printMore, toPage } from '../lib/emit.js';
+import { parseChoice, parseIntInRange } from '../lib/params.js';
+import {
+  getHip3FilingsResource,
+  getSecDocumentsResource,
+  getSecResource,
+  type Hip3FilingsResource,
+  type SecDocumentsResource,
+  type SecResource,
+} from '../lib/sdk.js';
+import { cell, emitDocument, emitPage, field, pickMeta, printMore, printNextPage, toPage } from '../lib/emit.js';
 import { compact } from '../lib/positions.js';
 
 /** Largest page the filings routes accept. */
@@ -20,6 +30,11 @@ export const SEC_FILINGS_MAX_LIMIT = 200;
 export const SEC_COMPANIES_MAX_LIMIT = 100;
 /** Most values `--form` and `--items` take. */
 export const SEC_FILTER_MAX_VALUES = 20;
+/** The formats a document's text is served in (`--as`). */
+export const SEC_DOCUMENT_FORMATS = ['text', 'original'] as const;
+/** Characters per page of a document's text, fewest and most (the default). */
+export const SEC_DOCUMENT_MIN_LIMIT = 1_000;
+export const SEC_DOCUMENT_MAX_LIMIT = 1_000_000;
 
 const ACCESSION_RE = /^\d{10}-\d{2}-\d{6}$/;
 const CIK_RE = /^\d{1,10}$/;
@@ -28,6 +43,7 @@ const ITEM_RE = /^\d\.\d\d$/;
 /** The response meta that changes how an SEC response reads. */
 const PAGE_META = ['symbol', 'venue', 'notice', 'coverageFrom'] as const;
 const FACTS_META = ['asOf'] as const;
+const DOCUMENTS_META = ['notice', 'coverageFrom'] as const;
 
 interface BaseOptions {
   apiKey?: string;
@@ -66,6 +82,18 @@ interface FactsOptions extends BaseOptions {
   start?: string;
   end?: string;
   asOf?: string;
+  out?: string;
+}
+
+interface DocumentsOptions extends BaseOptions {
+  out?: string;
+}
+
+interface DocumentOptions extends BaseOptions {
+  as?: string;
+  limit?: string;
+  cursor?: string;
+  all?: boolean;
   out?: string;
 }
 
@@ -221,6 +249,152 @@ export async function secFilingCommand(accessionRaw: string, options: BaseOption
       prettyField('Primary document', cell(field(filing, 'primaryDocument', 'primary_document') ?? null));
       prettyField('Document', cell(field(filing, 'url') ?? null));
       prettyField('Index', field(filing, 'indexUrl', 'index_url') as string | undefined);
+      prettyDim('Source: SEC EDGAR.');
+    });
+  });
+}
+
+// ── documents <accession> ───────────────────────────────────────────────
+
+function seqArg(raw: string | undefined): number {
+  const t = (raw ?? '').trim();
+  const n = Number(t);
+  if (!/^\d{1,6}$/.test(t) || n < 1) {
+    exitError(`A document sequence number is required (1, 2, ...), from "oxa sec documents <accession>" (got "${t}").`, EXIT.VALIDATION);
+  }
+  return n;
+}
+
+/** Run one call on the filing-text resource, mapping failures to exit codes. */
+async function withDocuments(options: BaseOptions, run: (docs: SecDocumentsResource) => Promise<void>): Promise<void> {
+  const apiKey = resolveApiKey(options.apiKey);
+  const docs = getSecDocumentsResource(createClient(apiKey));
+  try {
+    await run(docs);
+    process.exit(EXIT.SUCCESS);
+  } catch (error) {
+    handleError(error, apiKey);
+  }
+}
+
+export async function secDocumentsCommand(accessionRaw: string, options: DocumentsOptions): Promise<void> {
+  const format = validateFormat(options.format);
+  const accession = accessionArg(accessionRaw);
+  await withDocuments(options, async (docs) => {
+    const result = await docs.documents(accession);
+    const page = toPage(result);
+    const meta = pickMeta(result.meta, DOCUMENTS_META);
+    if (meta) page.meta = meta;
+    const list = rows(page.data);
+
+    emitPage(page, { format, out: options.out }, { accession }, () => {
+      prettyHeader(`Documents of ${accession}, ${list.length} documents`);
+      prettyField('Notice', field(meta, 'notice') as string | undefined);
+      prettyField('Coverage from', field(meta, 'coverageFrom') as string | undefined);
+      if (list.length === 0) {
+        prettyDim('No documents held for this filing.');
+        return;
+      }
+      prettyTable(
+        ['Seq', 'Type', 'File', 'Description', 'Markup', 'Size', 'Text', 'Characters'],
+        list.map((d) => {
+          const held = field(d, 'textAvailable', 'text_available') === true;
+          return [
+            cell(field(d, 'seq')),
+            cell(field(d, 'type')),
+            cell(field(d, 'filename') ?? null),
+            cell(field(d, 'description') ?? null),
+            cell(field(d, 'markup') ?? null),
+            cell(field(d, 'size')),
+            held ? 'yes' : `no (${cell(field(d, 'textOmitted', 'text_omitted') ?? null)})`,
+            held ? cell(field(d, 'textLength', 'text_length')) : '-',
+          ];
+        }),
+      );
+      prettyDim('Read one with "oxa sec document <accession> <seq>". Source: SEC EDGAR.');
+    });
+  });
+}
+
+// ── document <accession> <seq> ──────────────────────────────────────────
+
+/** Write text exactly as served (not JSON) to a file. */
+function writeTextFile(filePath: string, text: string): void {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    exitError(`Output directory does not exist: ${dir}`, EXIT.VALIDATION);
+  }
+  try {
+    fs.writeFileSync(filePath, text);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EACCES') {
+      exitError(`Permission denied writing to: ${filePath}`, EXIT.VALIDATION);
+    }
+    throw err;
+  }
+}
+
+export async function secDocumentCommand(accessionRaw: string, seqRaw: string, options: DocumentOptions): Promise<void> {
+  const format = validateFormat(options.format);
+  const accession = accessionArg(accessionRaw);
+  const seq = seqArg(seqRaw);
+  const as = parseChoice(options.as, 'as', SEC_DOCUMENT_FORMATS);
+  const limit = parseIntInRange(options.limit, 'limit', SEC_DOCUMENT_MIN_LIMIT, SEC_DOCUMENT_MAX_LIMIT);
+  if (options.all && options.cursor !== undefined) {
+    exitError('--all reads every page from the start; leave out --cursor.', EXIT.VALIDATION);
+  }
+  await withDocuments(options, async (docs) => {
+    const params = compact({ format: as, limit });
+    if (options.all) {
+      // Every page, joined: the text goes to stdout as served, or to --out.
+      const parts: string[] = [];
+      let cursor: string | undefined;
+      let pages = 0;
+      let first: unknown;
+      for (;;) {
+        const result = await docs.document(accession, seq, compact({ ...params, cursor }));
+        pages += 1;
+        first ??= result.data;
+        parts.push(String(field(result.data, 'text') ?? ''));
+        const next = result.nextCursor;
+        if (!next) break;
+        if (next === cursor) {
+          throw new Error(`The API returned the cursor it was sent (${next}); stopped to avoid a loop. Retry, or page by hand with --cursor.`);
+        }
+        cursor = next;
+      }
+      const text = parts.join('');
+      if (options.out) {
+        writeTextFile(options.out, text);
+        outputJson({
+          written_to: options.out,
+          accession,
+          seq,
+          format: as ?? 'text',
+          characters: [...text].length,
+          pages,
+          url: field(first, 'url') ?? null,
+        });
+      } else {
+        process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
+      }
+      return;
+    }
+
+    const result = await docs.document(accession, seq, compact({ ...params, cursor: options.cursor }));
+    const page = toPage(result);
+    const doc = page.data;
+    emitPage(page, { format, out: options.out }, { accession, seq }, () => {
+      prettyHeader(`${cell(field(doc, 'type'))} ${cell(field(doc, 'filename') ?? null)} (document ${seq} of ${accession})`);
+      prettyField('Description', field(doc, 'description') as string | undefined);
+      prettyField('Format', `${cell(field(doc, 'format'))} (markup: ${cell(field(doc, 'markup'))})`);
+      const offset = Number(field(doc, 'offset') ?? 0);
+      const length = Number(field(doc, 'length') ?? 0);
+      prettyField('Characters', `${offset + 1} to ${offset + length} of ${cell(field(doc, 'textLength', 'text_length'))}`);
+      if (field(doc, 'textTruncated', 'text_truncated') === true) prettyField('Truncated', 'yes: the document was longer than 64 MB as filed');
+      prettyField('SEC copy', field(doc, 'url') as string | undefined);
+      process.stdout.write('\n' + String(field(doc, 'text') ?? '') + '\n\n');
+      printNextPage(page);
       prettyDim('Source: SEC EDGAR.');
     });
   });

@@ -59,10 +59,11 @@ export function exchangeLabel(exchange: string): string {
 // Build-and-above datasets (trade intent, USDC flows, breadth above the n-day
 // moving average, and positioning), data times that read as missing when the
 // API does not know them, sports odds (`client.sports`, which 1.20.x does
-// not have), and SEC EDGAR (`client.sec` and `client.hyperliquid.hip3.filings`).
+// not have), SEC EDGAR (`client.sec` and `client.hyperliquid.hip3.filings`), and
+// the text of SEC filings (`client.sec.filings.documents` and `document`).
 // package.json pins it as the floor; this message covers a stale install that
 // predates the floor.
-export const SDK_FLOOR = '1.22.0';
+export const SDK_FLOOR = '1.23.0';
 
 export function sdkTooOld(feature: string): never {
   exitError(

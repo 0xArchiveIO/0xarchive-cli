@@ -485,14 +485,14 @@ describe('oxa sports', () => {
       sdk.state.client.sports = undefined;
       expect(await runCli(...args)).toBe(5);
       expect(lastError().error).toBe(
-        'Support for sports odds requires @0xarchive/sdk 1.22.0 or newer. Reinstall @0xarchive/cli to pick it up.',
+        'Support for sports odds requires @0xarchive/sdk 1.23.0 or newer. Reinstall @0xarchive/cli to pick it up.',
       );
     });
 
     it('names the SDK floor when a sports method is missing', async () => {
       delete sdk.state.client.sports!.odds.history;
       expect(await runCli('sports', 'venues')).toBe(5);
-      expect(lastError().error).toContain('requires @0xarchive/sdk 1.22.0 or newer');
+      expect(lastError().error).toContain('requires @0xarchive/sdk 1.23.0 or newer');
     });
   });
 });

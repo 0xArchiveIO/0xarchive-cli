@@ -73,6 +73,8 @@ import {
   secFilingCommand,
   secFactsCommand,
   secCompaniesCommand,
+  secDocumentsCommand,
+  secDocumentCommand,
   hip3FilingsCommand,
 } from './commands/sec.js';
 import {
@@ -146,7 +148,7 @@ import { capabilitiesCommand } from './commands/capabilities.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
 
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 
 const EXCHANGE_DESC =
   'Exchange: hyperliquid, hip3, hip4, lighter, or rh-lighter. ' +
@@ -720,7 +722,7 @@ sports
 const sec = program
   .command('sec')
   .description(
-    'SEC EDGAR: filings with their acceptance time to the second, financial facts as known at any past time, and companies with their Hyperliquid markets. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans',
+    'SEC EDGAR: filings with their acceptance time to the second, the text of their documents, financial facts as known at any past time, and companies with their Hyperliquid markets. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans',
   );
 
 const SEC_FORM_DESC = 'Form types as SEC writes them, comma-separated (e.g. 8-K,10-Q), up to 20';
@@ -754,6 +756,30 @@ sec
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secFilingCommand);
+
+sec
+  .command('documents <accession>')
+  .description(
+    "List a filing's documents by sequence (1 is the filing itself): type, file, description, whether its text is held and its length, and SEC's own copy. 1 credit",
+  )
+  .option('--out <path>', 'Write JSON output to file')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format: json or pretty', 'json')
+  .action(secDocumentsCommand);
+
+sec
+  .command('document <accession> <seq>')
+  .description(
+    'Read a document of a filing: its text with the markup taken out, or as filed with --as original. Up to 1,000,000 characters per page; --all reads every page and writes the text itself. 1 credit per page',
+  )
+  .option('--as <form>', 'text (the markup taken out, the default) or original (the document as filed: HTML, XML or plain text)')
+  .option('--limit <n>', 'Characters per page, 1000 to 1000000 (default 1000000)')
+  .option('--cursor <cursor>', 'Pagination cursor from previous response (same --as and --limit)')
+  .option('--all', 'Read every page and write the whole text to stdout as plain text (or to --out, with a JSON summary on stdout)')
+  .option('--out <path>', 'Write the JSON page to file, or the whole text with --all')
+  .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
+  .option('--format <format>', 'Output format for one page: json or pretty', 'json')
+  .action(secDocumentCommand);
 
 sec
   .command('facts')
