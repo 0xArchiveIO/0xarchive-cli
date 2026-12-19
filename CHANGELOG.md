@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.18.0 - 2026-12-19
+
+### Added
+
+- `oxa sec`: SEC EDGAR filings and financial facts. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans, 1 credit per call.
+  - `oxa sec filings --cik|--ticker|--market --form --items --start --end --limit --cursor`: filings newest first by acceptance time, one per filing with all its filers, its 8-K items and the sec.gov links, with `acceptedAt` (UTC, to the second; filings accepted before 2002-04-29 carry SEC's placeholder, midnight Eastern) and `observedAt` (equal to `acceptedAt` for filings loaded from SEC's archive, everything accepted before 2026-12-18 22:30 UTC; when 0xArchive first held the filing for those the live poll catches).
+  - `oxa sec filing <accession>`: one filing.
+  - `oxa sec facts --cik|--ticker --concept --unit --start --end --as-of`: one reported XBRL value per period, as known at `--as-of`: the first-reported value before a later filing restates or revises it, the new value after, with `firstValue`, `firstAccession` and `reports`. JSON output keeps `meta.asOf`.
+  - `oxa sec companies [query]` (or `--q`): companies by CIK, ticker or name with their Hyperliquid markets; without a query, the companies that have one.
+- `oxa hip3 filings --symbol --form --items --start --end --limit --cursor`: filings of companies with a HIP-3 market from 2026-02-16 16:57 UTC, each market with what the perp did after: the mid at acceptance and at `5m`, `1h`, `24h` and the next 09:30 ET open (`nextOpen`), with `movePct`; null, never 0, where the book had no mid within 15 minutes. JSON output keeps `meta.coverageFrom` and `meta.notice`.
+- One company flag at a time, CIKs, Form 8-K item codes, accession numbers, `--form`/`--items` (up to 20 values) and page sizes exit with code 2 before any request.
+
+### Changed
+
+- Requires `@0xarchive/sdk` 1.22.0 or newer, the release with `client.sec` and `client.hyperliquid.hip3.filings`.
+
 ## 1.17.0 - 2026-12-19
 
 Sports odds are available through the API, so `oxa sports`, removed in 1.16.0, is back with the commands of 1.15.0.
