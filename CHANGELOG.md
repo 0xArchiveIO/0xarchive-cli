@@ -1,6 +1,27 @@
 # Changelog
 
-## 1.16.0 - Unreleased
+## 1.17.0 - 2026-12-19
+
+Sports odds are available through the API, so `oxa sports`, removed in 1.16.0, is back with the commands of 1.15.0.
+
+### Added
+
+- `oxa sports`: sports odds, main game lines (moneyline, spread and total) on HIP-4, Kalshi, Polymarket and Polymarket US, matched across venues into one canonical event per game. Every plan, Free included, within Free's monthly credits and 30 days of history.
+  - `oxa sports leagues` and `oxa sports venues`: the leagues and venues served, each venue with its kind, price format, clock, fee schedule and first served instant (`availableFrom`).
+  - `oxa sports coverage --venues <slugs> --start <time> --end <time>`: each venue's coverage gaps in a window (`not_collected` or `incomplete`).
+  - `oxa sports events --league <league> --status <status> --venue <venue>`: canonical events by scheduled start with the venue listings matched to each, paged with `--cursor`, `--limit` up to 1,000.
+  - `oxa sports event <event_id>`: one event with each venue's listing and the current main line of every market on every venue.
+  - `oxa sports odds <event_id>`: each venue's prices now, or at `--timestamp`, with the implied probability, decimal and American odds, the best bid and the fee-inclusive price. Filters: `--market`, `--venues`, `--lines main|all`, `--outcomes canonical|all`.
+  - `oxa sports history <event_id>`: every recorded price change over a window, paged with `--cursor`, `--limit` up to 5,000. HIP-4 and Polymarket prices are recorded on every venue update; Kalshi and Polymarket US are polled, about every minute near game time and otherwise every 10 minutes, so their history holds the prices seen at each poll.
+  - `leagues`, `venues`, `coverage`, `events`, `event` and `odds` use 1 credit per call; `history` uses 1 credit per 1,000 rows, with a minimum of 1 per call.
+  - JSON output keeps `meta.eventId`, `meta.asOf`, `meta.notice` and `meta.coverageFrom` when the API sets them. To page, pass `nextCursor` as `--cursor` with the same filters; `--start` and `--end` can be left out, because the cursor carries the window, and a different window sent with a cursor is refused with `invalid_cursor`. Values the routes enumerate and page sizes exit with code 2 before any request.
+
+### Changed
+
+- Requires `@0xarchive/sdk` 1.21.0 or newer, the release that brings back `client.sports` (1.20.x does not have it).
+- The package still ships without a source map.
+
+## 1.16.0 - 2026-12-10
 
 Sports odds are not available yet, so `oxa sports`, added in 1.15.0, is removed.
 
