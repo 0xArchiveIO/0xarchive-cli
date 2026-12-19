@@ -694,7 +694,7 @@ sports
 sports
   .command('history <event_id>')
   .description(
-    'Get every price change of an event over a window, across venues, in time order: each row is the outcome\'s full state after the change. 1 credit per 1,000 rows, at least 1',
+    'Get every recorded price change of an event over a window, across venues, in time order: each row is the outcome\'s full state after the change. HIP-4 and Polymarket are recorded on every venue update; Kalshi and Polymarket US are polled (about every minute near game time, otherwise every 10 minutes). 1 credit per 1,000 rows, at least 1',
   )
   .option('--market <market>', SPORTS_MARKET_DESC)
   .option('--venues <slugs>', SPORTS_VENUES_DESC)

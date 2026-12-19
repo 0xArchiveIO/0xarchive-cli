@@ -156,7 +156,7 @@ A datatype that only one venue serves sits under that venue: `oxa hip4 outcomes`
 
 The earlier forms keep working and run the same commands: `oxa trades fetch` (`oxa trades history`), `oxa candles`, `oxa prices`, and `oxa cvd <symbol>` (their `history`), `oxa summary` and `oxa freshness` (their `get`), `oxa instruments` and `oxa symbols` (their `list`), `oxa l3 ...` and `oxa accounts by-l1` (under `oxa lighter`), `oxa outcomes ...` (under `oxa hip4`), `oxa spot pair <symbol>` (`oxa spot pairs get`), and the Spot and HIP-4 market-data commands under `oxa spot` and `oxa hip4`.
 
-Sports odds sit under `oxa sports`: `leagues`, `venues`, `coverage` and `events` list, `event <event_id>` reads one event, `odds <event_id>` reads each venue's prices, and `history <event_id>` pages every price change. Their venues are the sports venues in `oxa sports venues`, chosen with `--venue` or `--venues`, not `--exchange`.
+Sports odds sit under `oxa sports`: `leagues`, `venues`, `coverage` and `events` list, `event <event_id>` reads one event, `odds <event_id>` reads each venue's prices, and `history <event_id>` pages every recorded price change. Their venues are the sports venues in `oxa sports venues`, chosen with `--venue` or `--venues`, not `--exchange`.
 
 Which venue serves which datatype, over REST and WebSocket, and from when, is `oxa capabilities`.
 
@@ -705,6 +705,10 @@ oxa data-quality positions-freshness --format pretty
 
 Main game lines (moneyline, spread and total) on HIP-4, Kalshi, Polymarket and Polymarket US, matched across venues, one canonical event per game. Each price is the venue's own number (`priceNative` in `priceFormat`) with its implied probability (`prob`), decimal and American odds, the best bid where the venue quotes one (`bidProb`), and the fee-inclusive price with its basis (`feeAdjusted`). `time` is the venue's (or the chain's) time of a price, null when the venue sends none; `observedAt` is when it was received. Each venue's coverage begins at its `availableFrom` in `oxa sports venues`.
 
+HIP-4 and Polymarket prices are recorded on every venue update; Kalshi and Polymarket US are polled, about every minute near game time and otherwise every 10 minutes, so their history holds the prices seen at each poll.
+
+Prices come from each venue's public market data. 0xArchive is not affiliated with or endorsed by Kalshi, Polymarket, Polymarket US or Hyperliquid; their names and marks belong to their owners. Odds are recorded market data, not betting or investment advice.
+
 ```bash
 oxa sports leagues --format pretty
 oxa sports venues --format pretty
@@ -724,7 +728,7 @@ oxa sports history <event_id> --venues kalshi --start $HOUR_AGO --end $NOW --lim
 | `oxa sports events` | Canonical events (games) by scheduled start, each with the venue listings matched to it. Filters: `--league`, `--status` (`scheduled`, `live`, `final`, `postponed`, `cancelled`), `--venue` (one venue slug). `--start` defaults to 24 hours ago and `--end` to 8 days after `--start`; `--limit` 1 to 1,000 (default 100). A page can be short, or empty, and still have more: follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. |
 | `oxa sports event <event_id>` | One event: its teams, scheduled start and status, each venue listing (title, participants, the venue's own start and status, match method and confidence), and the current main line of every market on every venue. `meta.asOf` is the instant the prices describe. |
 | `oxa sports odds <event_id>` | Each venue's prices now, or at `--timestamp`. `--market` (`moneyline`, `spread` or `total`), `--venues`, `--lines` (`main`, the default, or `all`, each line marked `main` or not) and `--outcomes` (`canonical`, the default, or `all`, which adds the outcomes off the canonical lines in `otherOutcomes`). A venue that was not collecting has `collected: false` and no prices, and `meta.notice` says why. Spread lines are keyed by the home team's handicap. |
-| `oxa sports history <event_id>` | Every change of every outcome's price, status or line over a window, across venues, in time order; each row is the outcome's full state after the change (`kind` is `new`, `change` or `removed`). `--market`, `--venues`, `--outcomes`; `--end` defaults to now and `--start` to 24 hours before `--end`; `--limit` 1 to 5,000 (default 1,000). Follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. Coverage gaps in the window are named in `meta.notice`. |
+| `oxa sports history <event_id>` | Every recorded change of an outcome's price, status or line over a window, across venues, in time order; each row is the outcome's full state after the change (`kind` is `new`, `change` or `removed`). `--market`, `--venues`, `--outcomes`; `--end` defaults to now and `--start` to 24 hours before `--end`; `--limit` 1 to 5,000 (default 1,000). Follow `nextCursor` with `--cursor` and the same filters; `--start` and `--end` can be left out, because the cursor carries the window. Coverage gaps in the window are named in `meta.notice`. |
 
 Credits: `leagues`, `venues`, `coverage`, `events` (per page), `event` and `odds` use 1 credit per call, every venue included; `history` uses 1 credit per 1,000 rows, with a minimum of 1 per call. An event id that does not exist is answered with `not_found` (exit code 2); for an event merged into another, the message names the event to use. A venue that is not served is answered with `invalid_parameter`, and the error line lists the venues served in `valid_values`.
 

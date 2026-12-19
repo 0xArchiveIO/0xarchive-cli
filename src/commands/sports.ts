@@ -1,8 +1,8 @@
 // `oxa sports ...`: sports odds through the SDK's sports resource. Main game
 // lines (moneyline, spread and total) matched across venues, one canonical
 // event per game: the leagues and venues served, each venue's coverage, the
-// events, one event, each venue's prices now or at an instant, and every price
-// change over a window. Every plan, Free included.
+// events, one event, each venue's prices now or at an instant, and every
+// recorded price change over a window. Every plan, Free included.
 
 import { resolveApiKey, createClient } from '../lib/client.js';
 import { validateFormat, prettyHeader, prettyField, prettyTable, prettyDim, EXIT, exitError } from '../lib/output.js';
