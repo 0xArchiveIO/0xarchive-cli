@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.17.0 - Unreleased
+## 1.17.0 - 2026-12-19
 
 Sports odds are available through the API, so `oxa sports`, removed in 1.16.0, is back with the commands of 1.15.0.
 
