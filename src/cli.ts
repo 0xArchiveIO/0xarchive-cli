@@ -720,7 +720,7 @@ sports
 const sec = program
   .command('sec')
   .description(
-    'SEC EDGAR: filings with their exact acceptance time, financial facts as known at any past time, and companies with their Hyperliquid markets. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans',
+    'SEC EDGAR: filings with their acceptance time to the second, financial facts as known at any past time, and companies with their Hyperliquid markets. Source: SEC EDGAR. Build, Pro, Scale and Enterprise plans',
   );
 
 const SEC_FORM_DESC = 'Form types as SEC writes them, comma-separated (e.g. 8-K,10-Q), up to 20';
@@ -729,7 +729,7 @@ const SEC_ITEMS_DESC = 'Form 8-K item codes, comma-separated (e.g. 2.02 for resu
 sec
   .command('filings')
   .description(
-    'List filings, newest first by acceptance time, one per filing with every filer. Without a company, the last 30 days by default. 1 credit per page',
+    'List filings, newest first by acceptance time, one per filing with all its filers. Without a company, the last 30 days by default. 1 credit per page',
   )
   .option('--cik <cik>', 'Company CIK, up to 10 digits (one of --cik, --ticker, --market)')
   .option('--ticker <ticker>', 'Stock ticker as SEC lists it (e.g. NVDA), resolved to its CIK')
@@ -747,7 +747,7 @@ sec
 
 sec
   .command('filing <accession>')
-  .description('Get one filing by accession number (e.g. 0001045810-26-000088), with every filer, its 8-K items and the sec.gov links. 1 credit')
+  .description('Get one filing by accession number (e.g. 0001045810-26-000088), with all its filers, its 8-K items and the sec.gov links. 1 credit')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
   .option('--format <format>', 'Output format: json or pretty', 'json')
   .action(secFilingCommand);
@@ -755,7 +755,7 @@ sec
 sec
   .command('facts')
   .description(
-    "Get a company's reported values of one XBRL concept, one per period. With --as-of, only filings accepted by then: the first-reported value before a restatement, the restated one after. 1 credit",
+    "Get a company's reported values of one XBRL concept, one per period. With --as-of, only filings accepted by then: the first-reported value before a later filing restates or revises it, the new value after. 1 credit",
   )
   .option('--cik <cik>', 'Company CIK (one of --cik and --ticker)')
   .option('--ticker <ticker>', 'Stock ticker as SEC lists it (e.g. NVDA)')

@@ -1,5 +1,5 @@
 // `oxa sec ...` and `oxa hip3 filings`: SEC EDGAR data through the SDK's SEC
-// resources. Every company's filings with the time EDGAR accepted each one,
+// resources. Filings with the time EDGAR accepted each one, to the second,
 // one filing by accession number, a company's reported XBRL values as known
 // at any past time, companies with their Hyperliquid markets, and the filings
 // of companies with a HIP-3 market with what each perp did after them.

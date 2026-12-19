@@ -93,7 +93,7 @@ const REACTION = {
   at: point(ACCEPTED, ACCEPTED_MS, 160.36),
   '5m': point('2026-11-17T21:25:51.000Z', 1_794_950_751_000, 158.785, -0.98),
   '1h': point('2026-11-17T22:20:51.000Z', 1_794_954_051_000, 157.97, -1.49),
-  '24h': point('2026-11-18T21:20:51.000Z', 1_795_036_851_000, 151.455, -5.55),
+  '24h': point('2026-11-18T21:20:51.000Z', 1_795_036_851_000, 151.45499999999998, -5.55),
   next_open: point('2026-11-18T14:30:00.000Z', 1_795_012_200_000, 159.215, -0.71),
   measured_at: '2026-11-18T21:21:52.000Z',
 };
@@ -298,8 +298,9 @@ describe('oxa sec', () => {
     });
 
     it('prints the periods with the first-reported value in pretty output', async () => {
-      const restated = { ...FIRST_REPORT, value: 208000000, accession: '0001045810-16-000353', fp: 'Q3', reports: 2 };
-      sec().facts.history.mockResolvedValue(sdkPage([restated]));
+      // The same quarter as NVIDIA's Q3 10-Q reported it (a retrospective accounting change).
+      const revised = { ...FIRST_REPORT, value: 208000000, accession: '0001045810-16-000353', fp: 'Q3', reports: 2 };
+      sec().facts.history.mockResolvedValue(sdkPage([revised]));
       expect(await runCli('sec', 'facts', '--cik', '1045810', '--concept', 'NetIncomeLoss', '--format', 'pretty')).toBe(0);
       const text = stdoutText();
       expect(text).toContain('NetIncomeLoss (1045810), 1 periods');
