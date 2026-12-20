@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Identify REST requests with a configurable `User-Agent`, optional integration tag and opt-out for coding-agent detection.
+
 ## 1.19.0 - 2026-12-19
 
 ### Added

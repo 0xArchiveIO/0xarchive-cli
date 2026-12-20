@@ -146,9 +146,9 @@ import {
 } from './commands/positions.js';
 import { capabilitiesCommand } from './commands/capabilities.js';
 import { benchCommand } from './commands/bench.js';
+import { configureUserAgent } from './lib/user-agent.js';
+import { VERSION } from './lib/version.js';
 import { exitError, EXIT } from './lib/output.js';
-
-const VERSION = '1.19.0';
 
 const EXCHANGE_DESC =
   'Exchange: hyperliquid, hip3, hip4, lighter, or rh-lighter. ' +
@@ -182,6 +182,9 @@ const POSITIONS_EXCHANGE_DESC =
 export const program = new Command()
   .name('oxa')
   .description('0xArchive CLI: historical and live market data for Hyperliquid and Lighter')
+  .option('--integration <tag>', 'REST integration tag (or set OXARCHIVE_INTEGRATION)')
+  .option('--user-agent <value>', 'Replace the entire REST User-Agent')
+  .hook('preAction', (command) => configureUserAgent(command.opts()))
   .version(VERSION);
 
 // Route unknown commands to stderr with exit code 2

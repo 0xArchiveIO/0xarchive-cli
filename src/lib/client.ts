@@ -1,4 +1,5 @@
 import { OxArchive } from '@0xarchive/sdk';
+import { cliUserAgent } from './user-agent.js';
 import type { HyperliquidClient, LighterClient, Hip3Client } from '@0xarchive/sdk';
 import { Hip4Client } from './hip4.js';
 import { exitError, EXIT } from './output.js';
@@ -146,7 +147,8 @@ export function rejectHip4(
 }
 
 export function createClient(apiKey: string): OxArchive {
-  return new OxArchive({ apiKey });
+  const options = { apiKey, userAgent: cliUserAgent() };
+  return new OxArchive(options);
 }
 
 export function createHip4Client(apiKey: string): Hip4Client {
