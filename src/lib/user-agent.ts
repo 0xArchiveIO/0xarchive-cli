@@ -1,4 +1,4 @@
-import { version } from '../../package.json';
+import { VERSION } from './version.js';
 
 // Environment signals from @vercel/detect-agent. Never forward raw values.
 const agents = new Map([
@@ -27,7 +27,7 @@ export function buildUserAgent(integration?: string, env = process.env): string 
   const agent = detectAgent(env);
   const tag = (integration ?? env.OXARCHIVE_INTEGRATION ?? '')
     .replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40).toLowerCase();
-  const base = `0xarchive-cli/${version} (node/${process.versions.node}; ${process.platform}/${process.arch})`;
+  const base = `0xarchive-cli/${VERSION} (node/${process.versions.node}; ${process.platform}/${process.arch})`;
   return base + (agent ? ` agent/${agent}` : '') + (tag ? ` integration/${tag}` : '');
 }
 

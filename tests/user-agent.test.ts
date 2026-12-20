@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { version } from '../package.json';
 import { buildUserAgent } from '../src/lib/user-agent.js';
+import { VERSION } from '../src/lib/version.js';
+
+it('keeps the CLI version in sync with package.json', () => {
+  expect(VERSION).toBe(version);
+});
 
 const base = `0xarchive-cli/${version} (node/${process.versions.node}; ${process.platform}/${process.arch})`;
 
