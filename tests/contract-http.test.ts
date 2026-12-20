@@ -49,6 +49,22 @@ describe('API contract over HTTP', () => {
     vi.unstubAllEnvs();
   });
 
+  it('identifies direct and SDK-backed requests as the CLI', async () => {
+    vi.stubEnv('AI_AGENT', 'codex');
+    vi.stubEnv('DO_NOT_TRACK', '0');
+    vi.stubEnv('OXARCHIVE_NO_AGENT_DETECT', '0');
+    vi.stubEnv('OXARCHIVE_INTEGRATION', 'env');
+    fetchMock.mockImplementation(async () => json(400, ERROR_BODY));
+    const { version } = await import('../package.json');
+    const base = `0xarchive-cli/${version} (node/${process.versions.node}; ${process.platform}/${process.arch})`;
+    await runCli('--integration', 'My App!', 'hip4', 'summary', 'NOPE');
+    await runCli('trades', 'history', '--exchange', 'hyperliquid', '--symbol', 'NOPE', '--start', START, '--end', END);
+    expect(requestHeaders(fetchMock)['User-Agent']).toBe(`${base} agent/codex integration/myapp`);
+    expect(requestHeaders(fetchMock, 1)['User-Agent']).toBe(`${base} agent/codex integration/env`);
+    await runCli('--user-agent', 'mine/2', 'hip4', 'summary', 'NOPE');
+    expect(requestHeaders(fetchMock, 2)['User-Agent']).toBe('mine/2');
+  });
+
   it('writes the CLI against the API version the SDK sends', () => {
     expect(API_VERSION).toBe('2026-10-01');
     const sdkVersion = (sdk as unknown as { API_VERSION?: string }).API_VERSION;

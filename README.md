@@ -1529,6 +1529,16 @@ The `--api-key` flag takes precedence over the environment variable.
 
 Get a free API key at [0xarchive.io](https://0xarchive.io).
 
+## Request identification
+
+REST requests send a `User-Agent` with the CLI version, runtime, OS and architecture.
+When a coding agent is detected, the header includes its name, not the marker value.
+Set `DO_NOT_TRACK=1` or `OXARCHIVE_NO_AGENT_DETECT=1` to omit the agent.
+
+Use `oxa --integration langchain ...` or `OXARCHIVE_INTEGRATION` to label an integration.
+The option takes precedence. Tags keep up to 40 lowercase ASCII letters, digits, dots,
+hyphens or underscores. Use a public name, not a secret. Set `--user-agent my-client/1` to replace the entire header.
+
 ## Output Formats
 
 - **`json`** (default): Machine-readable JSON on stdout. Ideal for piping to `jq` or consuming in scripts/agents.

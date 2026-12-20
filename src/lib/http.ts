@@ -5,6 +5,7 @@
 // and `valid_values` on failures, and reads `has_more` on paged responses.
 
 import { OxArchiveError } from '@0xarchive/sdk';
+import { cliUserAgent } from './user-agent.js';
 
 /**
  * The dated API contract the CLI is written against. Every request sends it
@@ -113,6 +114,7 @@ export class ApiHttpClient {
         method: 'GET',
         headers: {
           'X-API-Key': this.apiKey,
+          'User-Agent': cliUserAgent(),
           'Content-Type': 'application/json',
           [API_VERSION_HEADER]: API_VERSION,
         },
