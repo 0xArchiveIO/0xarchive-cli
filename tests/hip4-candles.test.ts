@@ -196,8 +196,8 @@ describe('HIP-4 candle coverage', () => {
 
   it('keeps the executable version aligned with the package release', () => {
     const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-    const cliSource = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-    expect(cliSource).toContain(`const VERSION = '${packageVersion}'`);
+    const versionSource = readFileSync(new URL('../src/lib/version.ts', import.meta.url), 'utf8');
+    expect(versionSource).toContain(`export const VERSION = '${packageVersion}'`);
   });
 
   it('points unsupported HIP-4 resources to accepted exchange names', () => {
