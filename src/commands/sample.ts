@@ -61,7 +61,8 @@ export async function sampleCommand(
     history: 'Yesterday, 00:00 to 00:15 UTC. Free: rolling 30 days. Build and up: full archive.',
     cli: `oxa ${dataset} history --exchange ${venue} --symbol ${row.symbol} \\\n` +
       `  --start ${start} --end ${end}${candles ? ' --interval 1m' : ''} --limit 10`,
-    python: 'from oxarchive import Client\nwith Client(integration="sample") as client:\n' +
+    python: '# Needs oxarchive 1.24.0 or later: pip install -U oxarchive\n' +
+      'from oxarchive import Client\nwith Client(integration="sample") as client:\n' +
       `    print(client.${venue}.${dataset}.history("${row.symbol}",\n` +
       `        start=${start}, end=${end}${candles ? ', interval="1m"' : ''}, limit=10).data)`,
     rest: 'curl -fsS -H "X-API-Key: $OXARCHIVE_API_KEY" -H "0xArchive-Version: 2026-10-01" \\\n' +
