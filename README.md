@@ -180,6 +180,37 @@ Apart from these, Free includes every market, route, schema, and served depth, w
 
 ## Commands
 
+### `oxa check-trades <file>`
+
+Check a CSV or Parquet file locally. No key, upload or file changes. The file must fit in memory.
+
+```bash
+0xarchive check-trades trades.csv
+oxa check-trades trades.parquet --format json
+```
+
+`0xarchive` and `oxa` run the same CLI. This check defaults to `pretty`. A FAIL report
+on stdout exits with code 2. Invalid input exits with code 2 and an error on stderr.
+
+Use one market per file so volume has one unit. Header case and separators don't matter.
+Include a trade ID (`trade_id`, `tid`, `id`), timestamp (`time`, `ts`), price (`px`),
+size (`sz`, `qty`, `amount`) and side (`buy`/`sell`, `B`/`A`). Use positive sizes.
+The check groups by ID **and** time, price and size, plus available market, event,
+transaction and participant identifiers. It compares buyer/seller and maker/taker
+addresses or TIDs, `aggressor_side`, `taker_side` and `is_buyer_maker` where present.
+
+Before counts each row's base size and stated side. After counts each trade once by
+taker side. With `crossed` or `is_taker`, side refers to the fill: one maker and
+one taker with opposite sides form a pair, not a duplicate or flip. An unpaired fill
+counts once; its counterpart is unknown. A repeated leg or trade is a duplicate.
+A flip counts once per trade with conflicting sides after that adjustment. Independent
+aggressor evidence takes precedence; unresolved volume goes to `unknown_after`.
+Volumes are decimal strings in JSON. PASS means no duplicates or flips were found.
+It cannot prove completeness, distinguish trades identical in every key field, or
+catch a consistently inverted tape without independent direction evidence.
+
+[Get a key for more trade history](https://0xarchive.io/signup?utm_source=check-trades&utm_medium=devtool&utm_campaign=devtools-2026-12).
+
 ### `oxa auth test`
 
 Verify your API key is valid by making a lightweight API call.
@@ -1520,7 +1551,7 @@ oxa lighter l3 history --symbol <symbol> --start <time> --end <time> [options]
 
 ## API Key
 
-The CLI requires an API key. You can provide it in two ways:
+Authenticated commands require an API key. You can provide it in two ways:
 
 1. **Environment variable** (recommended): `export OXA_API_KEY="0xa_your_key"`
 2. **Flag**: `--api-key 0xa_your_key`

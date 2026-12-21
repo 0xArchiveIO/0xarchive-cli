@@ -145,6 +145,7 @@ import {
   accountsByL1Command,
 } from './commands/positions.js';
 import { capabilitiesCommand } from './commands/capabilities.js';
+import { checkTradesCommand } from './commands/check-trades.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
 
@@ -191,6 +192,12 @@ program.on('command:*', (operands: string[]) => {
     EXIT.VALIDATION,
   );
 });
+
+program
+  .command('check-trades <file>')
+  .description('Check a local CSV or Parquet file for duplicate trades and side flips (no key)')
+  .option('--format <format>', 'Output format: pretty or json', 'pretty')
+  .action(checkTradesCommand);
 
 // ── oxa auth test ───────────────────────────────────────────────────────
 
