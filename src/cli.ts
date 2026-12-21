@@ -145,6 +145,7 @@ import {
   accountsByL1Command,
 } from './commands/positions.js';
 import { capabilitiesCommand } from './commands/capabilities.js';
+import { sampleCommand } from './commands/sample.js';
 import { checkTradesCommand } from './commands/check-trades.js';
 import { benchCommand } from './commands/bench.js';
 import { exitError, EXIT } from './lib/output.js';
@@ -192,6 +193,13 @@ program.on('command:*', (operands: string[]) => {
     EXIT.VALIDATION,
   );
 });
+
+program
+  .command('sample [venue] [dataset]')
+  .description('Read one public Hugging Face row without a key, then show history queries')
+  .addHelpText('after', 'Venues: hyperliquid (default), lighter. Datasets: candles (default, 1m), trades.')
+  .option('--format <format>', 'Output format: pretty or json', 'pretty')
+  .action(sampleCommand);
 
 program
   .command('check-trades <file>')

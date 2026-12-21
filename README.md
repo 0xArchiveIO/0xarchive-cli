@@ -43,6 +43,23 @@ npx @0xarchive/cli auth test --exchange hyperliquid --symbol BTC
 
 The CLI needs Node.js 18 or later, including for the WebSocket commands (`oxa stream ...`).
 
+## Try a row without a key
+
+```bash
+0xarchive sample
+oxa sample lighter trades --format json
+```
+
+`sample [hyperliquid|lighter] [candles|trades]` reads the first row from the
+[public Hugging Face sample](https://huggingface.co/datasets/0xArchive/hyperliquid-lighter-market-data-sample).
+The default is a Hyperliquid one-minute candle. This is a fixed historical sample,
+not a live quote. A trade row is a fill, not necessarily a distinct trade.
+
+The command prints CLI, Python and REST queries for yesterday's data on the same
+market. It doesn't run them or send an API key to Hugging Face. To run them,
+[get a key](https://0xarchive.io/signup?utm_source=sample&utm_medium=devtool&utm_campaign=devtools-2026-12)
+and set `OXA_API_KEY` for the CLI or `OXARCHIVE_API_KEY` for Python and REST.
+
 ## First Request
 
 ```bash
