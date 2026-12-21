@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0 - 2026-12-21
+
+### Added
+
+- `oxa check-trades <file>`: checks a local CSV or Parquet file for duplicate trades and side flips, with no API key, no upload and no change to the file. `--format pretty` (the default) or `json`, where volumes are decimal strings. A FAIL report exits with code 2, and so does invalid input, with an error on stderr. PASS means no duplicates or flips were found, not that the file is complete.
+- `oxa sample [hyperliquid|lighter] [candles|trades]`: reads the first row of the public Hugging Face sample dataset without an API key (a Hyperliquid one-minute candle by default), then prints CLI, Python and REST queries for yesterday's data on the same market. It runs none of them and sends no key to Hugging Face. The printed Python needs `oxarchive` 1.24.0 or later and says so on its first line.
+- `0xarchive` is installed as a second name for the `oxa` command.
+
 ## 1.19.0 - 2026-12-19
 
 ### Added

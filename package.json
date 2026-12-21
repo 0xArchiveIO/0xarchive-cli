@@ -1,6 +1,6 @@
 {
   "name": "@0xarchive/cli",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Terminal-first 0xArchive client for Hyperliquid and Lighter market data and account positions, including Hyperliquid HIP-3, HIP-4, Spot, and Lighter on Robinhood Chain, sports odds, and SEC EDGAR filings",
   "type": "module",
   "bin": {
