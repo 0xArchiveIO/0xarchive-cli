@@ -4,7 +4,8 @@
   "description": "Terminal-first 0xArchive client for Hyperliquid and Lighter market data and account positions, including Hyperliquid HIP-3, HIP-4, Spot, and Lighter on Robinhood Chain, sports odds, and SEC EDGAR filings",
   "type": "module",
   "bin": {
-    "oxa": "./dist/cli.js"
+    "oxa": "./dist/cli.js",
+    "0xarchive": "./dist/cli.js"
   },
   "files": [
     "dist",
@@ -52,7 +53,11 @@
   "dependencies": {
     "@0xarchive/sdk": "^1.23.0",
     "commander": "^13.0.0",
-    "chalk": "^5.4.0"
+    "chalk": "^5.4.0",
+    "bignumber.js": "^9.3.1",
+    "csv-parse": "^6.2.1",
+    "hyparquet": "^1.35.2",
+    "hyparquet-compressors": "^1.1.5"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
