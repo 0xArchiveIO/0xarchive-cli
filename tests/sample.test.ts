@@ -26,6 +26,8 @@ it.each([['hyperliquid', 'candles'], ['lighter', 'trades']])('samples %s %s with
   expect(report.row).toEqual(row);
   expect(report.cli).toContain(`${dataset} history --exchange ${venue} --symbol BTC`);
   expect(report.python).toContain(`${venue}.${dataset}.history(`);
+  // integration= arrived in oxarchive 1.24.0; older installs reject it.
+  expect(report.python).toMatch(/^# Needs oxarchive 1\.24\.0 or later: pip install -U oxarchive\n/);
   expect(report.rest).toContain(`/v1/${venue}/${dataset}/BTC?`);
   expect(report.signup).toContain('utm_source=sample&utm_medium=devtool&utm_campaign=devtools-2026-12');
 });
