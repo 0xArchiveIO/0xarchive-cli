@@ -1692,8 +1692,8 @@ stream
 // ── oxa spot ────────────────────────────────────────────────────────────
 // Hyperliquid Spot. Symbols are dashed canonical (HYPE-USDC, PURR-USDC).
 // No funding, OI, or liquidations. Spot candles are served from
-// 2025-03-22 10:50 UTC; order book, L4, and TWAP from 2026-05-05. TWAP is
-// REST only.
+// 2025-03-22 10:50 UTC; order events and L4 diffs from 2026-03-10;
+// order book, L4 book, and TWAP from 2026-05-05. TWAP is REST only.
 
 const spot = program
   .command('spot')
@@ -1765,7 +1765,7 @@ spot
 
 spot
   .command('l4 <symbol>')
-  .description('Get spot L4 orderbook reconstruction (live from 2026-05-05)')
+  .description('Get spot L4 orderbook reconstruction (from 2026-05-05; PURR-USDC from 2026-03-11)')
   .option('--timestamp <ms>', 'Historical timestamp (Unix ms or ISO 8601)')
   .option('--depth <n>', 'Number of price levels per side')
   .option('--api-key <key>', 'API key (or set OXA_API_KEY env var)')
@@ -1774,7 +1774,7 @@ spot
 
 spot
   .command('l4-diffs <symbol>')
-  .description('Get spot L4 orderbook diffs over a time range (live from 2026-05-05)')
+  .description('Get spot L4 orderbook diffs over a time range (from 2026-03-10)')
   .requiredOption('--start <time>', 'Start time (ISO 8601 or Unix ms)')
   .requiredOption('--end <time>', 'End time (ISO 8601 or Unix ms)')
   .option('--limit <n>', 'Maximum records to return')
@@ -1786,7 +1786,7 @@ spot
 
 spot
   .command('l4-history <symbol>')
-  .description('Get spot L4 orderbook checkpoints over a time range (live from 2026-05-05)')
+  .description('Get spot L4 orderbook checkpoints over a time range (from 2026-05-05; PURR-USDC from 2026-03-11)')
   .requiredOption('--start <time>', 'Start time (ISO 8601 or Unix ms)')
   .requiredOption('--end <time>', 'End time (ISO 8601 or Unix ms)')
   .option('--limit <n>', 'Maximum records to return')
@@ -1798,7 +1798,7 @@ spot
 
 spot
   .command('orders <symbol>')
-  .description('Get spot order lifecycle history (live from 2026-05-05; time range and cursor only)')
+  .description('Get spot order lifecycle history (from 2026-03-10; time range and cursor only)')
   .requiredOption('--start <time>', 'Start time (ISO 8601 or Unix ms)')
   .requiredOption('--end <time>', 'End time (ISO 8601 or Unix ms)')
   .option('--limit <n>', 'Maximum records to return')

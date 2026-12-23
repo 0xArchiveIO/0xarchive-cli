@@ -6,7 +6,8 @@
 // candles are served from 2025-03-22 10:50 UTC at the dedicated Spot route.
 //
 // Coverage (`oxa capabilities --exchange spot`): trades from 2025-03-22
-// 10:50:22 UTC; TWAP, order book and L4 from 2026-05-05. TWAP is REST only.
+// 10:50:22 UTC; order events and L4 diffs from 2026-03-10; TWAP, order book and
+// L4 book from 2026-05-05. TWAP is REST only.
 
 import {
   resolveApiKey,
