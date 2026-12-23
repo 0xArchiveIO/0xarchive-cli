@@ -361,7 +361,23 @@ describe('oxa bench', () => {
   it('needs an API key', async () => {
     delete process.env.OXA_API_KEY;
     expect(await runCli('bench')).toBe(3);
-    expect(lastError().error).toContain('API key required');
+    expect(lastError().error).toBe('No API key provided. Pass --api-key or set the OXA_API_KEY environment variable. Use your existing key or get a free key without a card at https://0xarchive.io/signup. Docs: https://docs.0xarchive.io/authentication');
+  });
+
+  it('handles missing credentials during the Stream handshake', async () => {
+    const body = {
+      "success": false,
+      "code": 401,
+      "error_code": "unauthorized",
+      "error": "Missing API key. Pass it in the Authorization: Bearer header or the apiKey query parameter. Use your existing key, or sign up free without a card. Free includes most datasets and up to 30 days of history. Today and live streams are included for the first 30 account days; after that they require Build or higher.",
+      "reason": "missing_credentials",
+      "signup_url": "https://0xarchive.io/signup",
+      "docs_url": "https://docs.0xarchive.io/authentication"
+    };
+    net.probeConnections.mockResolvedValue([{ status: 401, body: JSON.stringify(body) }]);
+    expect(await runCli('bench')).toBe(3);
+    expect(lastError()).toMatchObject({ reason: body.reason, signup_url: body.signup_url, docs_url: body.docs_url,
+      error: 'No API key provided. Use your existing key or get a free key without a card at https://0xarchive.io/signup. Docs: https://docs.0xarchive.io/authentication' });
   });
 
   it('exits with an auth error, without the key, when Stream refuses it', async () => {

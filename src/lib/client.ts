@@ -2,6 +2,7 @@ import { OxArchive } from '@0xarchive/sdk';
 import type { HyperliquidClient, LighterClient, Hip3Client } from '@0xarchive/sdk';
 import { Hip4Client } from './hip4.js';
 import { exitError, EXIT } from './output.js';
+import { missingKeyMessage } from './errors.js';
 
 /**
  * `--exchange` values. `lighter` and `rh-lighter` are the two deployments of
@@ -75,11 +76,7 @@ export function sdkTooOld(feature: string): never {
 export function resolveApiKey(cliKey?: string): string {
   const key = cliKey || process.env.OXA_API_KEY;
   if (!key) {
-    exitError(
-      'API key required. Pass --api-key or set OXA_API_KEY environment variable. ' +
-        'Get a key at https://0xarchive.io',
-      EXIT.AUTH,
-    );
+    exitError(missingKeyMessage({}, 'Pass --api-key or set the OXA_API_KEY environment variable. '), EXIT.AUTH);
   }
   return key;
 }

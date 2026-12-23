@@ -1,6 +1,13 @@
 import { OxArchiveError } from '@0xarchive/sdk';
 import { EXIT, exitError, type ApiErrorFields } from './output.js';
 
+/** `how`: where to put the key, when the CLI itself found none. */
+export function missingKeyMessage(fields: ApiErrorFields = {}, how = ''): string {
+  const signup = fields.signup_url || 'https://0xarchive.io/signup';
+  const docs = fields.docs_url || 'https://docs.0xarchive.io/authentication';
+  return `No API key provided. ${how}Use your existing key or get a free key without a card at ${signup}. Docs: ${docs}`;
+}
+
 /**
  * Redact an API key by keeping the first 4 and last 4 characters.
  */
@@ -96,6 +103,9 @@ export function apiErrorFields(error: OxArchiveError): ApiErrorFields {
     datatype?: unknown;
     requiredPlans?: unknown;
     upgradeUrl?: unknown;
+    reason?: unknown;
+    signupUrl?: unknown;
+    docsUrl?: unknown;
     body?: unknown;
   };
   const errorCode = stringOrUndefined(e.errorCode);
@@ -119,7 +129,9 @@ export function apiErrorFields(error: OxArchiveError): ApiErrorFields {
     param: stringOrUndefined(e.param),
     valid_values: validValues,
     datatype: requiredPlans ? stringOrUndefined(e.datatype ?? body.datatype) : undefined,
-    reason: requiredPlans ? stringOrUndefined(body.reason) : undefined,
+    reason: requiredPlans || e.code === 401 ? stringOrUndefined(e.reason ?? body.reason) : undefined,
+    signup_url: e.code === 401 ? stringOrUndefined(e.signupUrl ?? body.signupUrl ?? body.signup_url) : undefined,
+    docs_url: e.code === 401 ? stringOrUndefined(e.docsUrl ?? body.docsUrl ?? body.docs_url) : undefined,
     data_ends_on: requiredPlans ? stringOrUndefined(body.dataEndsOn ?? body.data_ends_on) : undefined,
     required_plans: requiredPlans,
     upgrade_url: requiredPlans
@@ -142,7 +154,11 @@ function stringList(value: unknown): string[] | undefined {
 export function handleError(error: unknown, apiKey?: string): never {
   if (error instanceof OxArchiveError) {
     const fields = apiErrorFields(error);
-    exitError(scrubKey(error.message, apiKey), exitCodeForApiError(fields.error_code, error.code), fields);
+    if (fields.signup_url) fields.signup_url = scrubKey(fields.signup_url, apiKey);
+    if (fields.docs_url) fields.docs_url = scrubKey(fields.docs_url, apiKey);
+    const message = error.code === 401 && fields.reason === 'missing_credentials'
+      ? missingKeyMessage(fields) : error.message;
+    exitError(scrubKey(message, apiKey), exitCodeForApiError(fields.error_code, error.code), fields);
   }
 
   if (error instanceof TypeError && error.message.includes('fetch')) {
