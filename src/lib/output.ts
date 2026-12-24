@@ -48,8 +48,10 @@ export interface ApiErrorFields {
   valid_values?: string[];
   /** On a plan refusal (`forbidden`): the datatype the plan does not include. */
   datatype?: string;
-  /** On a plan refusal: why, when the API says (`today_needs_build` when Free asks for today's data). */
+  /** Why a request was refused, for example `missing_credentials` or `today_needs_build`. */
   reason?: string;
+  signup_url?: string;
+  docs_url?: string;
   /** On a refusal of today's data on Free: the last day Free serves, `YYYY-MM-DD` (UTC). */
   data_ends_on?: string;
   /** On a plan refusal: the plans that include the datatype, e.g. `["build", "pro", "scale", "enterprise"]`. */

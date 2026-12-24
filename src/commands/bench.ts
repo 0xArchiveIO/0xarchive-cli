@@ -13,7 +13,7 @@
 
 import { resolveApiKey } from '../lib/client.js';
 import { EXIT, exitError, outputJson, prettyHeader, prettyField, prettyDim, validateFormat } from '../lib/output.js';
-import { exitCodeForApiError, exitWsError } from '../lib/errors.js';
+import { exitCodeForApiError, exitWsError, missingKeyMessage } from '../lib/errors.js';
 import {
   BookCheck,
   GRACE_MS,
@@ -241,13 +241,16 @@ class Feed {
 }
 
 /** A refused upgrade's message and fields: a JSON error envelope, or plain text. */
-function refusal(answer: UpgradeAnswer, apiKey: string): { message: string; errorCode?: string; reason?: string } {
+function refusal(answer: UpgradeAnswer, apiKey: string): { message: string; errorCode?: string; reason?: string; signup_url?: string; docs_url?: string } {
   const scrub = (text: string) => text.replaceAll(apiKey, '***').replaceAll(encodeURIComponent(apiKey), '***').trim();
   try {
     const body = JSON.parse(answer.body) as Record<string, unknown>;
     if (body && typeof body === 'object') {
       const text = (key: string) => (typeof body[key] === 'string' && body[key] !== '' ? (body[key] as string) : undefined);
-      return { message: scrub(text('error') ?? text('message') ?? ''), errorCode: text('error_code'), reason: text('reason') };
+      return {
+        message: scrub(text('error') ?? text('message') ?? ''), errorCode: text('error_code'), reason: text('reason'),
+        signup_url: scrub(text('signup_url') ?? ''), docs_url: scrub(text('docs_url') ?? ''),
+      };
     }
   } catch {
     // plain text
@@ -266,13 +269,17 @@ async function preflight(url: string, apiKey: string, connections: number): Prom
   if (index < 0) return;
   const answer = answers[index];
   const where = printableUrl(url);
-  const { message, errorCode, reason } = refusal(answer, apiKey);
+  const { message, errorCode, reason, signup_url, docs_url } = refusal(answer, apiKey);
   const said = message ? `: ${/[.!?]$/.test(message) ? message : `${message}.`}` : '.';
   if (answer.status === null) {
     exitError(`Could not reach 0xArchive Stream at ${where}. Check your network.`, EXIT.NETWORK);
   }
   const fields = { error_code: errorCode, status: answer.status, reason };
   if (answer.status === 401) {
+    if (reason === 'missing_credentials') {
+      const auth = { ...fields, signup_url, docs_url };
+      exitError(missingKeyMessage(auth), EXIT.AUTH, auth);
+    }
     exitError(
       `0xArchive Stream refused the API key (HTTP 401) at ${where}${said} Check it with \`oxa auth test\`.`,
       EXIT.AUTH,

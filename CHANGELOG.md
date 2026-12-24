@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A missing key now prints how to continue: use your existing key or get a free key without a card, with signup and docs links. When the API reports `missing_credentials`, error output includes `reason`, `signup_url` and `docs_url`.
+
 ## 1.20.0 - 2026-12-21
 
 ### Added

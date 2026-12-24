@@ -257,6 +257,27 @@ describe('API contract 2026-10-01 in the CLI', () => {
       expect(lastError()).toEqual({ error: 'fetch failed', code: 4, type: 'network' });
     });
 
+    it('keeps missing credentials and links from an SDK error body', async () => {
+      const body = {
+        "success": false,
+        "code": 401,
+        "error_code": "unauthorized",
+        "error": "Missing authentication credentials. Provide X-API-Key header or Bearer token. Use your existing key, or sign up free without a card. Free includes most datasets and up to 30 days of history. Today and live streams are included for the first 30 account days; after that they require Build or higher.",
+        "reason": "missing_credentials",
+        "signup_url": "https://0xarchive.io/signup",
+        "docs_url": "https://docs.0xarchive.io/authentication",
+        "request_id": "c4fcb5bf-329c-4dd0-acd4-8276c2e641b6"
+      };
+      sdk.state.clients.hyperliquid.trades.list.mockRejectedValue(
+        Object.assign(new OxArchiveError(body.error, body.code, body.request_id), { errorCode: body.error_code, body }),
+      );
+      expect(await runCli('trades', 'history', '--exchange', 'hyperliquid', '--symbol', 'BTC',
+        '--start', START, '--end', END)).toBe(3);
+      expect(lastError()).toMatchObject({ type: 'auth', status: 401, error_code: 'unauthorized',
+        reason: body.reason, signup_url: body.signup_url, docs_url: body.docs_url,
+        error: 'No API key provided. Use your existing key or get a free key without a card at https://0xarchive.io/signup. Docs: https://docs.0xarchive.io/authentication' });
+    });
+
     it('scrubs the API key from the message and keeps the code', async () => {
       sdk.state.clients.hyperliquid.trades.list.mockRejectedValue(
         Object.assign(new OxArchiveError('bad key test-key-123456', 401, 'r1'), { errorCode: 'unauthorized' }),
